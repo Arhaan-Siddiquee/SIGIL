@@ -1,0 +1,8 @@
+/target/
+/.codex/
+/dist/
+/.cache/
+/.run/
+*.swp
+.DS_Store
+/.cargo-env

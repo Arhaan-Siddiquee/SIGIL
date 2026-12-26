@@ -1,0 +1,13 @@
+[package]
+name = "editor-notebook"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+editor-buffer = {path = "../buffer"}
+editor-language = {path = "../language"}
+egui = "=0.33.3"
+command-group = "5"
+tempfile = "3.23"
+pulldown-cmark = "0.13"

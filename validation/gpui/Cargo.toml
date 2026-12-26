@@ -1,0 +1,9 @@
+[workspace]
+[package]
+name = "probe-gpui"
+edition = "2024"
+version = "0.0.0"
+publish = false
+[dependencies]
+gpui = "0.3"
+gpui_platform = "0.3"

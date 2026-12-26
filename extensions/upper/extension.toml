@@ -1,0 +1,4 @@
+api = 1
+name = "Upper"
+description = "Convert ASCII lowercase letters to uppercase."
+capabilities = ["selection"]

@@ -1,0 +1,331 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod automation;
+mod brand;
+mod canvas;
+mod commands;
+mod config;
+mod interface;
+mod keys;
+mod storage;
+use brand::{NAME, VERSION};
+use config::Settings;
+use editor_buffer::{Buffer, Selection};
+use editor_language::{Action, Language};
+use editor_workbench::Workbench;
+use eframe::egui;
+use egui::{Context, ViewportCommand};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use storage::{Tab, Worker, message};
+
+fn stamp() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_micros() as u64
+}
+#[derive(Default)]
+struct Prompt {
+    kind: String,
+    input: String,
+    fresh: bool,
+    selected: usize,
+    subject: PathBuf,
+}
+struct App {
+    cfg: Settings,
+    keys: keys::Keys,
+    renderer: Option<canvas::Renderer>,
+    tabs: Vec<Tab>,
+    current: usize,
+    split: Option<u64>,
+    serial: u64,
+    lang: Language,
+    tools: Workbench,
+    search: editor_search::Search,
+    automation: automation::Automation,
+    #[cfg(feature = "agents")]
+    agents: editor_agent::Agents,
+    notebook: editor_notebook::Notebook,
+    worker: Worker,
+    pending: usize,
+    ready: bool,
+    fresh: bool,
+    roots: Vec<PathBuf>,
+    recent: Vec<PathBuf>,
+    recovery: Vec<PathBuf>,
+    trusted: bool,
+    files: Vec<(PathBuf, bool)>,
+    collapsed: HashSet<PathBuf>,
+    scan_id: u64,
+    side: bool,
+    zen: bool,
+    fullscreen: bool,
+    bottom: String,
+    modal: Prompt,
+    settings: bool,
+    help: bool,
+    toast: String,
+    until: Instant,
+    cancel: Arc<AtomicBool>,
+    quit: bool,
+    close: Option<u64>,
+    style_dirty: bool,
+    loaded_focus: bool,
+    drag: Option<PathBuf>,
+}
+impl App {
+    fn new(ctx: &Context, args: Vec<PathBuf>, fresh: bool) -> Self {
+        let mut app = Self {
+            cfg: Default::default(),
+            keys: Default::default(),
+            renderer: None,
+            tabs: vec![],
+            current: 0,
+            split: None,
+            serial: stamp(),
+            lang: Default::default(),
+            tools: Default::default(),
+            search: Default::default(),
+            automation: Default::default(),
+            #[cfg(feature = "agents")]
+            agents: Default::default(),
+            notebook: Default::default(),
+            worker: Worker::new(ctx),
+            pending: 0,
+            ready: false,
+            fresh,
+            roots: vec![],
+            recent: vec![],
+            recovery: vec![],
+            trusted: false,
+            files: vec![],
+            collapsed: Default::default(),
+            scan_id: 0,
+            side: true,
+            zen: false,
+            fullscreen: false,
+            bottom: String::new(),
+            modal: Default::default(),
+            settings: false,
+            help: false,
+            toast: String::new(),
+            until: Instant::now(),
+            cancel: Default::default(),
+            quit: false,
+            close: None,
+            style_dirty: true,
+            loaded_focus: false,
+            drag: None,
+        };
+        app.init(args);
+        app
+    }
+    fn cancellation(&mut self) -> Arc<AtomicBool> {
+        self.cancel.store(true, Ordering::Release);
+        self.cancel = Default::default();
+        self.cancel.clone()
+    }
+    fn focus(&mut self) {
+        if let Some(t) = self.tabs.get_mut(self.current) {
+            t.focus()
+        }
+    }
+    fn notice(&mut self, s: impl Into<String>) {
+        self.toast = s.into();
+        self.until = Instant::now() + Duration::from_secs(6)
+    }
+    fn apply(&mut self, s: Settings) {
+        self.keys.reset(&s.mode);
+        self.cfg = s;
+        self.style_dirty = true;
+    }
+    fn persist(&mut self) {
+        let s = self.cfg.clone();
+        self.style_dirty = true;
+        self.job(true, move || match s.save() {
+            Ok(()) => Box::new(|_| {}),
+            Err(e) => message(e),
+        });
+    }
+    fn reload_config(&mut self) {
+        self.job(true, || match Settings::read() {
+            Ok(s) => Box::new(move |app| {
+                if app.cfg != s {
+                    app.apply(s)
+                }
+            }),
+            Err(e) => message(e),
+        });
+    }
+    fn validate_language(&mut self, ctx: &Context) {
+        let root = self.root();
+        self.tools.sync(&root, self.trusted);
+        if let Some(t) = self.tabs.get(self.current)
+            && t.page.is_none()
+        {
+            let virtual_path = root.join(format!("untitled-{}.txt", t.id));
+            let path = t.path.as_ref().unwrap_or(&virtual_path);
+            self.lang.update(
+                ctx,
+                &root,
+                self.trusted && path.starts_with(&root),
+                path,
+                t.buf.id(),
+                t.buf.rope(),
+                t.buf.primary().head,
+            );
+            self.lang.set_anchor(t.buf.primary().anchor);
+        } else {
+            self.lang.suspend();
+        }
+        while let Some(action) = self.lang.action() {
+            match action {
+                Action::Navigate { path, line, column } => {
+                    self.open(path, Some((line, column)), false, false)
+                }
+                Action::Select { start, end } => {
+                    if let Some(t) = self.tabs.get_mut(self.current) {
+                        t.buf.set_selections(vec![Selection {
+                            anchor: start,
+                            head: end,
+                        }]);
+                        t.focus()
+                    }
+                }
+                Action::Replace {
+                    path,
+                    revision,
+                    text,
+                } => {
+                    if let Some(t) = self.tabs.iter_mut().find(|t| {
+                        t.path.as_ref() == Some(&path) && t.buf.id() == revision && t.page.is_none()
+                    }) {
+                        t.buf.select_all();
+                        t.buf.insert(&text);
+                        t.focus()
+                    } else {
+                        self.notice("Source changed. Request the edit again.")
+                    }
+                }
+            }
+        }
+    }
+}
+impl eframe::App for App {
+    fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        while let Ok(reply) = self.worker.rx.try_recv() {
+            self.pending = self.pending.saturating_sub(1);
+            reply(self);
+        }
+        if self.style_dirty {
+            self.cfg.colors().apply(ctx, self.cfg.reduce_motion);
+            self.style_dirty = false
+        }
+        if ctx.input(|i| i.viewport().close_requested()) && !self.quit {
+            if self.tabs.iter().any(|t| t.saving) {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                self.notice("A save is in progress")
+            } else if self.search.pending()
+                || self.search.busy()
+                || self.tabs.iter().any(|t| t.buf.dirty())
+            {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                self.ask("Quit")
+            }
+        }
+        for file in ctx.input(|i| i.raw.dropped_files.clone()) {
+            if let Some(p) = file.path {
+                self.open(p, None, false, false)
+            }
+        }
+        let focused = ctx.input(|i| i.focused);
+        if focused && !self.loaded_focus && self.ready {
+            self.reload_config();
+            if let Some(t) = self.tabs.get(self.current)
+                && t.path.is_some()
+                && t.page.is_none()
+                && !t.saving
+            {
+                let snap = t.buf.snapshot();
+                let id = t.id;
+                self.job(false, move || {
+                    let changed = snap.changed_on_disk().unwrap_or(true);
+                    Box::new(move |app| {
+                        if let Some(t) = app
+                            .tabs
+                            .iter_mut()
+                            .find(|t| t.id == id && t.buf.id() == snap.id() && !t.saving)
+                        {
+                            t.conflict = changed
+                        }
+                    })
+                });
+            }
+        }
+        self.loaded_focus = focused;
+        if self.modal.kind.is_empty() && !self.settings && !self.help {
+            self.shortcuts(ctx)
+        }
+        self.validate_language(ctx);
+        self.layout(ctx);
+        if !self.keys.command.is_empty() {
+            let cmd = std::mem::take(&mut self.keys.command);
+            self.ask(&cmd)
+        }
+        self.maintain(ctx);
+        if self.quit {
+            ctx.send_viewport_cmd(ViewportCommand::Close)
+        }
+    }
+    fn on_exit(&mut self) {
+        self.cancel.store(true, Ordering::Release)
+    }
+}
+fn main() {
+    let mut args = vec![];
+    let mut fresh = false;
+    for arg in std::env::args_os().skip(1) {
+        if arg == "--version" {
+            println!("{NAME} {VERSION}");
+            return;
+        }
+        if arg == "--new-window" {
+            fresh = true;
+            continue;
+        }
+        args.push(PathBuf::from(arg))
+    }
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1240., 795.])
+            .with_min_inner_size([600., 390.])
+            .with_icon(interface::icon()),
+        renderer: eframe::Renderer::Wgpu,
+        ..Default::default()
+    };
+    if let Err(e) = eframe::run_native(
+        NAME,
+        options,
+        Box::new(move |cc| {
+            if std::env::var_os("SIGIL_RENDER_INFO").is_some()
+                && let Some(state) = &cc.wgpu_render_state
+            {
+                eprintln!("{:?}", state.adapter.get_info())
+            }
+            Ok(Box::new(App::new(&cc.egui_ctx, args, fresh)))
+        }),
+    ) {
+        eprintln!(
+            "{NAME} could not start its native renderer. Check the display connection and graphics driver. {e}"
+        );
+        std::process::exit(1)
+    }
+}
