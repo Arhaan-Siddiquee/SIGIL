@@ -16,3 +16,8 @@ h1,h2{font-weight:500;letter-spacing:-.075em;line-height:1.02;text-wrap:balance}
 #verify input::file-selector-button{padding:9px 14px;background:var(--soft);color:var(--mint);border:1px solid var(--line);border-radius:5px;font:inherit;cursor:pointer;margin-right:12px}
 #verify input:focus-visible{outline:2px solid var(--mint);outline-offset:4px}
 #verdict:not(:empty){display:block;margin-top:16px;font:14px/1.6 var(--mono);overflow-wrap:anywhere}
+#full-shot{display:block;cursor:zoom-in;border-radius:10px}
+.tour-caption{display:flex;align-items:center;gap:15px;max-width:75%}
+.tour-caption kbd{flex-shrink:0;color:var(--mint);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:3px 8px;font:inherit}
+.previewHead .tabs{flex-wrap:wrap}
+@media(max-width:650px){.tour-caption{max-width:100%;gap:10px;align-items:flex-start}.tour-caption #caption{display:inline}.previewHead .tabs{gap:1px}.previewHead .tabs button{font-size:13px;padding:7px 8px}}

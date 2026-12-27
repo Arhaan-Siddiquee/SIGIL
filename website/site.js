@@ -72,16 +72,30 @@ function renderField(canvas) {
 if ($('#field')) renderField($('#field'));
 
 const captions = {
-  editor: 'The Rust buffer implementation, open in SIGIL.',
-  palette: 'Finding history commands in the command palette.',
-  search: 'Workspace search and replacement controls.'
+  editor: ['Ctrl O','Open a file by path. Here SIGIL is editing its own Rust buffer.'],
+  cursors: ['Ctrl D','Select a word. Press again to add the next occurrence, then type to edit them together.'],
+  palette: ['Ctrl Shift P','Type “history” and press Enter to explore branches of the undo tree.'],
+  search: ['Ctrl Shift F','Search across the workspace, then review the matching source excerpts.']
 };
-for(const tab of all('[data-shot]')) tab.onclick = () => {
-  for(const other of all('[data-shot]')) other.setAttribute('aria-pressed',other===tab);
-  const key=tab.dataset.shot;
-  $('#shot').src=key+'.webp';
-  $('#shot').alt=$('#caption').textContent=captions[key];
-};
+const shots=all('[data-shot]');
+for(const [index,tab] of shots.entries()) {
+  tab.onclick = () => {
+    for(const other of shots) other.setAttribute('aria-pressed',other===tab);
+    const key=tab.dataset.shot;
+    const [shortcut,caption]=captions[key];
+    $('#full-shot').href=$('#shot').src=key+'.webp';
+    $('#shot').alt=$('#caption').textContent=caption;
+    $('#shortcut').textContent=shortcut;
+  };
+  tab.onkeydown = event=>{
+    const next={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:shots.length-1}[event.key];
+    if (!Number.isInteger(next)) return;
+    event.preventDefault();
+    const dest=shots[(next+shots.length)%shots.length];
+    dest.focus();
+    dest.click();
+  };
+}
 function node(tag, text, cls) {
   const item = document.createElement(tag);
   if(text) item.textContent = text;
@@ -169,6 +183,13 @@ function setupDownloads() {
       macos:'Apple Silicon only. Ad hoc signed without Apple notarization. Gatekeeper may block this build.',
       linux:'Unsigned Linux packages. Compare your file with the SHA-256 below before installing.'
     }[selected]));
+    if (selected==='linux' && ['v0.1.0-dev.1','v0.1.0-dev.2'].includes(current.tag_name)) {
+      const note=node('p','This build has a known Linux D-Bus availability issue. Prefer dev.3 or later once available. ');
+      const details=node('a','Read the security notes ↗','inline');
+      details.href='https://github.com/'+repo+'/blob/main/SECURITY.md';
+      note.append(details);
+      area.append(note);
+    }
     for (const file of available) {
       const row=node('div',null,'asset'), desc=node('div');
       desc.append(node('strong',names[selected]+' '+file.arch+' · '+labels[file.format]),

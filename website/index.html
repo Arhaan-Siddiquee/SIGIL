@@ -18,9 +18,19 @@
 <div class="art" aria-hidden="true"><canvas id="field"></canvas><div class="axis">+<span>+</span></div><div class="axis bot">+<span>+</span></div></div>
 </section>
 <section class="wrap showcase" id="editor">
-<div class="previewHead"><div class="number">01 &nbsp; / &nbsp; Workspace</div><div class="tabs" aria-label="View editor screenshots"><button aria-pressed="true" data-shot="editor">Edit</button><button aria-pressed="false" data-shot="palette">Commands</button><button aria-pressed="false" data-shot="search">Search</button></div></div>
-<figure><img id="shot" fetchpriority="high" src="editor.webp" alt="SIGIL editing its Rust buffer implementation on Linux" width="1240" height="795">
-<figcaption><span id="caption" aria-live="polite">The Rust buffer implementation, open in SIGIL.</span><span>Linux &nbsp; / &nbsp; X11</span></figcaption></figure>
+<div class="previewHead"><div class="number">01 &nbsp; / &nbsp; Workspace</div>
+<div class="tabs" role="group" aria-label="Editor screenshots">
+<button aria-pressed="true" data-shot="editor">Edit</button>
+<button aria-pressed="false" data-shot="cursors">Cursors</button>
+<button aria-pressed="false" data-shot="palette">Commands</button>
+<button aria-pressed="false" data-shot="search">Search</button>
+</div></div>
+<figure>
+<a href="editor.webp" id="full-shot" target="_blank" rel="noopener" aria-label="Open the full-size screenshot in a new tab">
+<img id="shot" fetchpriority="high" src="editor.webp" alt="SIGIL editing its Rust buffer implementation on Linux" width="1240" height="795">
+</a>
+<figcaption><span class="tour-caption" aria-live="polite"><kbd id="shortcut">Ctrl O</kbd><span id="caption">Open a file by path. Here SIGIL is editing its own Rust buffer.</span></span><span>Linux &nbsp; / &nbsp; X11</span></figcaption>
+</figure>
 </section>
 <section class="wrap band features" id="features">
 <div><div class="number">02 &nbsp; / &nbsp; Inside SIGIL</div><h2>Move through<br>the whole <em>project.</em></h2><p>Keep your files, settings and recovery data on your machine.</p><a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/FEATURE_MATRIX.md">Check implementation status ↗</a></div>

@@ -54,9 +54,14 @@ with sync_playwright() as p:
         page.locator('.skip').focus()
         page.keyboard.press("Enter")
         assert page.url.endswith("#main")
-        for shot in ('search', 'palette', 'editor'):
+        page.locator('[data-shot=editor]').focus()
+        page.keyboard.press('ArrowRight')
+        assert page.locator('[data-shot=cursors]').get_attribute('aria-pressed') == 'true'
+        assert page.locator('#shortcut').inner_text() == 'Ctrl D'
+        for shot in ('search', 'cursors', 'palette', 'editor'):
             page.locator(f'[data-shot={shot}]').click()
             page.wait_for_function('s => {const im = document.querySelector("#shot"); return im.complete && im.naturalWidth > 0 && im.src.endsWith(s+".webp")}', arg=shot)
+            assert page.locator('#full-shot').get_attribute('href').endswith(shot + '.webp')
         page.locator('.theme').click()
         assert 'light' in page.locator('html').get_attribute('class')
         seen = set()
