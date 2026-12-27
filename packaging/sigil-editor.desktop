@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=SIGIL
+GenericName=Code Editor
+Comment=Edit source files and workspaces locally
+Exec=sigil-editor %F
+TryExec=sigil-editor
+Icon=sigil-editor
+Terminal=false
+Categories=Development;IDE;
+MimeType=text/plain;text/x-c;text/x-c++src;text/x-java;text/x-python;text/x-rust;text/html;text/css;text/markdown;application/json;application/javascript;
+StartupNotify=true
+StartupWMClass=sigil-editor

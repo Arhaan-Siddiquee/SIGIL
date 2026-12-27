@@ -1,0 +1,176 @@
+name: Native editor
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      extra_architectures:
+        description: Include public ARM Linux and Intel macOS native runners
+        type: boolean
+        default: false
+      prerelease:
+        description: Publish unsigned development packages after every check succeeds
+        type: boolean
+        default: false
+      confirm_tag:
+        description: To authorize a prerelease enter the exact app version prefixed by v
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  RUST_BACKTRACE: '1'
+
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component rustfmt
+      - run: cargo +stable fmt --all --check
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit --file Cargo.lock
+
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.extra_architectures && github.event.repository.private == false && '["ubuntu-24.04", "windows-2025", "macos-15", "ubuntu-24.04-arm", "macos-15-intel"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install stable Rust with Clippy
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          rustc -vV
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            .cache/packaging
+          key: sigil-${{ matrix.runner }}-${{ hashFiles('Cargo.lock', 'packaging/release.py') }}
+          restore-keys: sigil-${{ matrix.runner }}-
+      - name: Linux build and test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends desktop-file-utils libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2 mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool rpm
+      - name: macOS icon tools
+        if: runner.os == 'macOS'
+        run: brew list librsvg >/dev/null || brew install librsvg
+      - name: Windows packaging tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress --yes
+            if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
+          }
+          if (!(Get-Command magick -ErrorAction SilentlyContinue)) {
+            choco install imagemagick --no-progress --yes
+            if ($LASTEXITCODE) { throw 'ImageMagick installation failed' }
+            $dir = (Get-ChildItem 'C:\Program Files\ImageMagick*' -Directory | Select-Object -Last 1).FullName
+            $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --release --package sigil-editor
+      - name: Build native artifacts, Rust SBOM, notices and checksums
+        run: python packaging/release.py --built
+      - name: Linux installation and X11 smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          trap 'sudo apt-get remove -y sigil-editor' EXIT
+          sigil-editor --version
+          xvfb-run -a bash packaging/smoke-linux.sh
+      - name: Windows install and uninstall smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem 'dist\*-setup.exe').FullName
+          $dest = Join-Path $env:RUNNER_TEMP SIGIL
+          $setup = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=""$dest""" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Installer failed' }
+          $app = Join-Path $dest sigil-editor.exe
+          if ((Get-FileHash $app).Hash -ne (Get-FileHash target\release\sigil-editor.exe).Hash) { throw 'Installed binary mismatch' }
+          $exit = Start-Process (Join-Path $dest unins000.exe) -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if (($exit.ExitCode -ne 0) -or (Test-Path $app)) { throw 'Uninstall check failed' }
+      - name: macOS disk image smoke test
+        if: runner.os == 'macOS'
+        run: |
+          mount="$RUNNER_TEMP/sigil-mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" dist/*.dmg
+          trap 'hdiutil detach "$mount"' EXIT
+          "$mount/SIGIL.app/Contents/MacOS/sigil-editor" --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-${{ matrix.runner }}
+          path: dist/SIGIL-*
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  prerelease:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.prerelease &&
+      github.repository == 'Arhaan-Siddiquee/SIGIL' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.ref == 'refs/heads/main'
+    needs: [policy, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          path: dist
+          merge-multiple: true
+      - name: Verify reviewed version, packages and checksums
+        env:
+          CONFIRMED: ${{ inputs.confirm_tag }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/app/Cargo.toml", "rb"))["package"]["version"])')
+          test "$CONFIRMED" = "v$version"
+          echo "SIGIL_TAG=v$version" >> "$GITHUB_ENV"
+          cd dist
+          for manifest in *-SHA256SUMS.txt; do sha256sum -c "$manifest"; done
+          ls ./*.deb ./*.AppImage ./*.dmg ./*-setup.exe ./*-portable.zip
+      - name: Publish owner-authorized prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$SIGIL_TAG" dist/* --target "$GITHUB_SHA" --prerelease \
+            --title "SIGIL $SIGIL_TAG" --generate-notes \
+            --notes "Development build. Windows binaries are unsigned. macOS uses ad hoc signatures without notarization. See FEATURE_MATRIX.md for tested workflows and known gaps."
+
