@@ -1,44 +1,44 @@
 window.sigilRelease = {
-  "tag_name": "v0.1.0-dev.2",
-  "html_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.2",
+  "tag_name": "v0.1.0-dev.3",
+  "html_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.3",
   "prerelease": true,
-  "published_at": "2026-12-27T09:25:42Z",
+  "published_at": "2026-12-27T15:37:46Z",
   "assets": [
     {
-      "name": "SIGIL-0.1.0-dev.2-linux-x86_64.AppImage",
-      "size": 15133176,
-      "digest": "sha256:b78f6ae407570084b94faedf2f6fd9dc79a39ab38b0034f9bba2a6382a4617e4",
-      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.2/SIGIL-0.1.0-dev.2-linux-x86_64.AppImage"
+      "name": "SIGIL-0.1.0-dev.3-linux-x86_64.AppImage",
+      "size": 15145464,
+      "digest": "sha256:0d56917a1ce82badcfb4011ee62048589b1ae63ae840b32889c4840067a535d8",
+      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.3/SIGIL-0.1.0-dev.3-linux-x86_64.AppImage"
     },
     {
-      "name": "SIGIL-0.1.0-dev.2-linux-x86_64.deb",
-      "size": 11083044,
-      "digest": "sha256:9dcd9efbcdc95a8618c1aadeeab919c386d9413de278fe2dfb982b6630580420",
-      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.2/SIGIL-0.1.0-dev.2-linux-x86_64.deb"
+      "name": "SIGIL-0.1.0-dev.3-linux-x86_64.deb",
+      "size": 11084448,
+      "digest": "sha256:f5b509ee6f5cee129887442d13fc4d29b50800bebc7b0bf01ed7c9c223710aef",
+      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.3/SIGIL-0.1.0-dev.3-linux-x86_64.deb"
     },
     {
-      "name": "SIGIL-0.1.0-dev.2-linux-x86_64.rpm",
-      "size": 15697177,
-      "digest": "sha256:e2f0958fa6f3d20016ff78d604c6d1d59a12398722bd2aeb942968e917c5a195",
-      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.2/SIGIL-0.1.0-dev.2-linux-x86_64.rpm"
+      "name": "SIGIL-0.1.0-dev.3-linux-x86_64.rpm",
+      "size": 15698039,
+      "digest": "sha256:dd75a8baf70e9bd75263cd8eee8766a6e0cce056eb235583421e6f5a11a6f9ff",
+      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.3/SIGIL-0.1.0-dev.3-linux-x86_64.rpm"
     },
     {
-      "name": "SIGIL-0.1.0-dev.2-macos-aarch64.dmg",
-      "size": 15428750,
-      "digest": "sha256:78d67a07fc216d68361a4995d2329401a5c38b0d1b036783679ddac1da1eecbc",
-      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.2/SIGIL-0.1.0-dev.2-macos-aarch64.dmg"
+      "name": "SIGIL-0.1.0-dev.3-macos-aarch64.dmg",
+      "size": 15428300,
+      "digest": "sha256:3120ac87e7e4c0d145e257d31f201356b55117522ffa3b451c0b8c86f38e691d",
+      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.3/SIGIL-0.1.0-dev.3-macos-aarch64.dmg"
     },
     {
-      "name": "SIGIL-0.1.0-dev.2-windows-x86_64-portable.zip",
-      "size": 13588082,
-      "digest": "sha256:86180031e0a01c1de305196d0a4776d955725b4036b517c26a54020ead8b9f8b",
-      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.2/SIGIL-0.1.0-dev.2-windows-x86_64-portable.zip"
+      "name": "SIGIL-0.1.0-dev.3-windows-x86_64-portable.zip",
+      "size": 13588160,
+      "digest": "sha256:ab7d172b999b1d1fce04ba95c51ce3c4d658cb49a49f8c7205b6d4047e77722e",
+      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.3/SIGIL-0.1.0-dev.3-windows-x86_64-portable.zip"
     },
     {
-      "name": "SIGIL-0.1.0-dev.2-windows-x86_64-setup.exe",
-      "size": 13546387,
-      "digest": "sha256:0c5352b216ef8018467003b718fd8ec371cbffc96b26db9d9e1a2569fd19116a",
-      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.2/SIGIL-0.1.0-dev.2-windows-x86_64-setup.exe"
+      "name": "SIGIL-0.1.0-dev.3-windows-x86_64-setup.exe",
+      "size": 13546186,
+      "digest": "sha256:6c96bd42a06969c180e193c535d3bffab6a62c65cca414ccc06a296826b8a8c8",
+      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.3/SIGIL-0.1.0-dev.3-windows-x86_64-setup.exe"
     }
   ]
 };

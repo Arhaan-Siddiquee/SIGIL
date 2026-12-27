@@ -62,6 +62,43 @@ def verify(item):
     return name, actual
 
 
+def check_inventory(prefix):
+    inventory = json.loads((args.out / (prefix + ".cdx.json")).read_bytes())
+    notices = (args.out / (prefix + "-NOTICES.txt")).read_text(encoding="utf-8")
+    root = inventory['metadata']['component']
+    if (inventory['bomFormat'] != 'CycloneDX' or root['name'] != 'sigil-editor'
+            or root['version'] != args.tag[1:]):
+        raise ValueError(f"Unexpected inventory identity for {prefix}")
+    properties = {p['name']: p['value'] for p in inventory['metadata']['properties']}
+    platform, architecture = prefix.rsplit('-', 2)[-2:]
+    token = {'macos': 'darwin', 'linux': 'linux', 'windows': 'windows'}[platform]
+    target = properties['sigil:cargo-target']
+    if not target.startswith(architecture + '-') or token not in target.split('-'):
+        raise ValueError(f"Wrong target {target} for {prefix}")
+    ids = {root['bom-ref']}
+    for component in inventory['components']:
+        key = component['bom-ref']
+        name = component['name']
+        version = component['version']
+        if key in ids:
+            raise ValueError(f"Repeated component {key}")
+        ids.add(key)
+        if not component.get('licenses') or any(
+                entry['license']['name'] in ('', 'NOASSERTION') for entry in component['licenses']):
+            raise ValueError(f"Missing license for {key}")
+        if not name.startswith('editor-') and f"{name} {version} | " not in notices:
+            raise ValueError(f"Missing third-party notice for {key}")
+        if 'purl' in component and not any(
+                h['alg'] == 'SHA-256' and re.fullmatch(r'[a-f0-9]{64}', h['content'])
+                for h in component.get('hashes', [])):
+            raise ValueError(f"Missing registry digest for {key}")
+    edges = inventory['dependencies']
+    if ({d['ref'] for d in edges} != ids or len(edges) != len(ids)
+            or any(set(d['dependsOn']) - ids for d in edges)):
+        raise ValueError(f"Inconsistent dependency graph for {prefix}")
+    print(f"Verified {target} inventory and notices for {len(ids)-1} Cargo components.")
+
+
 with tempfile.TemporaryDirectory() as temp:
     record = Path(temp) / "release.json"
     fetch(f"https://api.github.com/repos/{repo}/releases/tags/{args.tag}", record)
@@ -82,6 +119,8 @@ for manifest in manifests:
         listed[name] = digest
 if not manifests or listed != {k: v for k, v in files.items() if k not in manifests}:
     raise SystemExit("Release checksums and public assets differ")
+for manifest in manifests:
+    check_inventory(manifest.removesuffix("-SHA256SUMS.txt"))
 if args.pin:
     pin = {k: release[k] for k in ("tag_name", "html_url", "prerelease", "published_at")}
     pin["assets"] = [{k: a[k] for k in ("name", "size", "digest", "browser_download_url")}

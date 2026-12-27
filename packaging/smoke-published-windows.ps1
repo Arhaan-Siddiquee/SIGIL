@@ -1,0 +1,122 @@
+# Exercise the pinned public downloads on an ephemeral GitHub Windows desktop.
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+if ($env:SIGIL_RUNNER -ne 'github-hosted' -or !$IsWindows -or !$env:RUNNER_TEMP) {
+    throw 'This test installs and removes the public build on a fresh hosted Windows runner only.'
+}
+$work = Join-Path $env:RUNNER_TEMP ("SIGIL downloads " + [guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $work
+$raw = Get-Content website/releases.js -Raw
+$release = ($raw -replace '^window\.sigilRelease = ', '' -replace ';\s*$', '') | ConvertFrom-Json
+$tag = $release.tag_name
+if ($tag -notmatch '^v\d+\.\d+\.\d+(-[a-z0-9.-]+)?$') { throw "Invalid version" }
+function Receive-Preview([string]$suffix) {
+    $name = "SIGIL-$($tag.Substring(1))-windows-x86_64-$suffix"
+    $asset = @($release.assets | Where-Object name -CEQ $name)
+    $url = "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/$tag/$name"
+    if ($asset.Count -ne 1 -or $asset[0].browser_download_url -cne $url) { throw "Bad release link for $name" }
+    $path = Join-Path $work $name
+    curl.exe -fsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 3 -o $path $url
+    if ($LASTEXITCODE -or (Get-Item $path).Length -ne $asset[0].size -or
+        "sha256:$((Get-FileHash $path -Algorithm SHA256).Hash)" -ne $asset[0].digest) {
+        throw "Invalid download for $name"
+    }
+    Write-Host "Verified $name"
+    return $path
+}
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class EditorWindow {
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+}
+'@
+function Send-EditorKeys($process, [string]$keys) {
+    $process.Refresh()
+    $window = $process.MainWindowHandle
+    if ($process.HasExited -or !$window) { throw 'Editor window closed' }
+    if ([EditorWindow]::GetForegroundWindow() -ne $window) {
+        $null = [EditorWindow]::SetForegroundWindow($window)
+        Start-Sleep -Milliseconds 300
+    }
+    if ([EditorWindow]::GetForegroundWindow() -ne $window) { throw 'Editor is not in the foreground' }
+    [System.Windows.Forms.SendKeys]::SendWait($keys)
+    Start-Sleep -Milliseconds 450
+}
+function Confirm-Contents([string]$path, [string]$expected) {
+    for ($i=0; $i -lt 80; $i++) {
+        if ([IO.File]::ReadAllText($path) -ceq $expected) { return }
+        Start-Sleep -Milliseconds 150
+    }
+    throw "Expected '$expected', got '$([IO.File]::ReadAllText($path))'"
+}
+function Test-Editing([string]$folder, [switch]$Portable) {
+    $name = if ($Portable) { 'Portable' } else { 'Installed' }
+    $file = Join-Path $work "$name example.rs"
+    $original = 'fn main() {}'
+    [IO.File]::WriteAllText($file, $original)
+    $bin = Join-Path $folder 'sigil-editor.exe'
+    $env:SIGIL_HOME = Join-Path $work 'installed profile'
+    if ($Portable) {
+        $profileDir = Join-Path $folder 'UserData'
+        & (Join-Path $folder 'Portable.cmd') --new-window $file
+        $editor = $null
+        for ($i = 0; $i -lt 50; $i++) {
+            $editor = Get-Process -Name sigil-editor -ErrorAction SilentlyContinue | Where-Object Path -EQ $bin
+            if ($editor) { break }
+            Start-Sleep -Milliseconds 200
+        }
+        if (!$editor) { throw 'Portable.cmd did not launch the extracted binary' }
+    } else {
+        $profileDir = $env:SIGIL_HOME
+        $editor = Start-Process $bin -ArgumentList "--new-window ""$file""" -PassThru
+    }
+    try {
+        $session = Join-Path $profileDir session.json
+        for ($i = 0; $i -lt 150; $i++) {
+            Start-Sleep -Milliseconds 200
+            $editor.Refresh()
+            if ($editor.HasExited) { throw "$name exited at launch" }
+            if ($editor.MainWindowHandle -and $editor.Responding -and (Test-Path $session)) {
+                $activeFile = (Get-Content $session -Raw | ConvertFrom-Json).active
+                if ($activeFile -and $activeFile.EndsWith("$name example.rs")) { break }
+            }
+        }
+        if ($i -ge 150) { throw "$name did not open the expected file and profile" }
+        Start-Sleep -Seconds 1
+        Send-EditorKeys $editor '^a'
+        Send-EditorKeys $editor 'x'
+        Send-EditorKeys $editor '^s'
+        Confirm-Contents $file 'x'
+        Send-EditorKeys $editor '^z'
+        Send-EditorKeys $editor '^s'
+        Confirm-Contents $file $original
+        Write-Host "$name passed open, select all, replace, save, undo and resave."
+    } finally {
+        if (!$editor.HasExited) {
+            $null = $editor.CloseMainWindow()
+            if (!$editor.WaitForExit(10000)) { $editor.Kill(); throw "$name failed to close cleanly" }
+        }
+    }
+}
+$setup = Receive-Preview 'setup.exe'
+$archive = Receive-Preview 'portable.zip'
+$dest = Join-Path $work 'installed build'
+$portableRoot = Join-Path $work 'portable build'
+Expand-Archive $archive -DestinationPath $portableRoot
+$portable = Join-Path $portableRoot 'SIGIL'
+$install = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=context,path,associate /DIR=""$dest""" -Wait -PassThru
+if ($install.ExitCode) { throw "Install failed with $($install.ExitCode)" }
+$app = Join-Path $dest 'sigil-editor.exe'
+try {
+    & "$PSScriptRoot/check-windows.ps1" -App $app
+    if ((Get-FileHash $app).Hash -ne (Get-FileHash "$portable/sigil-editor.exe").Hash) { throw "Installer and portable binaries differ" }
+    Test-Editing $dest
+    Test-Editing $portable -Portable
+} finally {
+    $uninstall = Start-Process (Join-Path $dest unins000.exe) -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+    if ($uninstall.ExitCode -or (Test-Path $app)) { throw 'Uninstall failed' }
+    & "$PSScriptRoot/check-windows.ps1" -App $app -Removed
+}

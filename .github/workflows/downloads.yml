@@ -10,6 +10,8 @@ on:
       - 'scripts/x11-workflow.py'
       - 'packaging/smoke-wayland.sh'
       - 'packaging/smoke-fedora.sh'
+      - 'packaging/smoke-published-windows.ps1'
+      - 'packaging/check-windows.ps1'
       - '.github/workflows/downloads.yml'
 permissions:
   contents: read
@@ -49,3 +51,16 @@ jobs:
       - name: Remove the installed DEB
         if: always() && steps.public.outcome == 'success'
         run: sudo apt-get remove -y sigil-editor
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install public setup, edit files and undo with installed and portable Windows apps
+        shell: pwsh
+        env:
+          SIGIL_RUNNER: ${{ runner.environment }}
+        run: ./packaging/smoke-published-windows.ps1
