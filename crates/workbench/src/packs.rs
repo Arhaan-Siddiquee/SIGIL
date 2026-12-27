@@ -1287,3 +1287,6 @@ mod tests {
         assert_eq!(String::from_utf8(out).unwrap().trim(), "task-completed");
     }
 }
+
+#[cfg(test)]
+mod integration;

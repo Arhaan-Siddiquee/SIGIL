@@ -98,10 +98,30 @@ fn symbol_and_edit(ext: &str, source: &str) {
     }
     let mut s = launch(options(root, Panel::Language, d.clone()));
     assert!(s.view.supports("documentSymbolProvider"));
-    send(&s, &d, "textDocument/documentSymbol", Value::Null);
-    wait(&mut s, "initial symbol", |v| {
-        v.results.iter().any(|r| r.label.contains("sigil_demo"))
-    });
+    // Some servers finish asynchronous workspace/configuration and indexing
+    // after initialize. Require the real symbol response and navigation target.
+    let mut found = false;
+    for attempt in 0..8 {
+        let previous = s.view.results.clone();
+        send(&s, &d, "textDocument/documentSymbol", Value::Null);
+        wait(&mut s, "initial symbols reply", |v| {
+            !std::sync::Arc::ptr_eq(&previous, &v.results) && !v.results.is_empty()
+        });
+        if s.view
+            .results
+            .iter()
+            .any(|r| r.label.contains("sigil_demo"))
+        {
+            found = true;
+            break;
+        }
+        thread::sleep(Duration::from_millis(80 * (attempt + 1)));
+    }
+    assert!(
+        found,
+        "{ext} symbol missing after indexing: {:?}",
+        s.view.messages
+    );
     assert!(
         s.view
             .results

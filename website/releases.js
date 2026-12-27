@@ -23,6 +23,12 @@ window.sigilRelease = {
       "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.1/SIGIL-0.1.0-dev.1-linux-x86_64.rpm"
     },
     {
+      "name": "SIGIL-0.1.0-dev.1-macos-aarch64.dmg",
+      "size": 15416282,
+      "digest": "sha256:2fc89c0053e5c2f3f93654518c60ac68a2ea5a8c0070f859a618ed6c0cde6520",
+      "browser_download_url": "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.1/SIGIL-0.1.0-dev.1-macos-aarch64.dmg"
+    },
+    {
       "name": "SIGIL-0.1.0-dev.1-windows-x86_64-portable.zip",
       "size": 13564988,
       "digest": "sha256:80d6e85ea0714c4536e38e9f315e879aa9149b5a1efe60b32d9ab2d354930f53",

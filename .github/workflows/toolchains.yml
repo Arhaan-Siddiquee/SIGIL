@@ -1,0 +1,76 @@
+name: Installed toolchains
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/toolchains.yml'
+      - 'crates/workbench/src/packs/**'
+      - 'crates/language/src/live.rs'
+permissions:
+  contents: read
+concurrency:
+  group: toolchains-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debugger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install native debugger
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lldb-18
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+      - name: Execute C and Rust programs under LLDB with breakpoints, variables and stepping
+        run: |
+          rustup default stable
+          command -v lldb-dap
+          cargo test --locked -p editor-language --lib live::native_lldb -- --exact --ignored --nocapture
+      - name: Verify Go, Node, npm, Python, shell, CMake, CTest, Make and Ninja
+        run: |
+          cargo test --locked -p editor-workbench --lib packs::integration:: -- --ignored --skip android_debug
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check preinstalled licensed SDK and JDK
+        run: |
+          test -s "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$JAVA_HOME_17_X64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Prepare pinned Gradle for temporary fixture only
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' --fail --location --retry 3 -o gradle.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          echo 'f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6  gradle.zip' | sha256sum -c -
+          unzip -q gradle.zip
+          echo "$RUNNER_TEMP/gradle-8.11.1/bin" >> "$GITHUB_PATH"
+      - name: Build APK and AAB via SIGIL without installing SDK packages
+        run: |
+          rustup default stable
+          gradle --version
+          cargo test --locked -p editor-workbench --lib packs::integration::android_debug -- --exact --ignored --nocapture
+
+  swift:
+    runs-on: macos-15
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run SwiftPM tests and cross-build library for available iPhone simulator
+        run: |
+          rustup default stable
+          xcodebuild -version
+          cargo test --locked -p editor-workbench --lib packs::integration::apple_platforms -- --exact --ignored --nocapture

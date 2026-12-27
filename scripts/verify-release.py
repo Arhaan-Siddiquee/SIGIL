@@ -1,0 +1,83 @@
+"""Pin a public release for the website after checking every asset over HTTPS."""
+import argparse
+import hashlib
+import json
+import re
+import subprocess as sp
+import tempfile
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+parser = argparse.ArgumentParser()
+parser.add_argument("tag")
+parser.add_argument("--out", type=Path, default=Path("dist/public"))
+parser.add_argument("--pin", action="store_true")
+args = parser.parse_args()
+if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?", args.tag):
+    raise SystemExit("Invalid version")
+repo = "Arhaan-Siddiquee/SIGIL"
+base = f"https://github.com/{repo}/releases/"
+args.out.mkdir(parents=True, exist_ok=True)
+
+
+def fetch(url, path):
+    sp.run(["curl", "--fail", "--show-error", "--silent", "--location",
+            "--proto", "=https", "--proto-redir", "=https", "--retry", "3",
+            "--connect-timeout", "15", "--max-time", "150", url, "-o", path], check=True)
+
+
+def checksum(path):
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def verify(item):
+    name = item["name"]
+    if (not re.fullmatch(r"SIGIL-[a-zA-Z0-9._-]+", name)
+            or not name.startswith(f"SIGIL-{args.tag[1:]}-")
+            or item["browser_download_url"] != base + "download/" + args.tag + "/" + name
+            or item["state"] != "uploaded" or item["size"] <= 0):
+        raise ValueError(f"Invalid release asset {name}")
+    target = args.out / name
+    with tempfile.TemporaryDirectory(dir=args.out) as tmp:
+        path = Path(tmp) / name
+        fetch(item["browser_download_url"], path)
+        actual = checksum(path)
+        if path.stat().st_size != item["size"] or item["digest"] != "sha256:" + actual:
+            raise ValueError(f"Incorrect size or digest for {name}")
+        if name.endswith(".zip"):
+            with zipfile.ZipFile(path) as archive:
+                if archive.testzip() or not {"SIGIL/sigil-editor.exe", "SIGIL/Portable.cmd"} <= set(archive.namelist()):
+                    raise ValueError("Portable ZIP failed integrity checks")
+        path.replace(target)
+    print("Verified", name, actual, flush=True)
+    return name, actual
+
+
+with tempfile.TemporaryDirectory() as temp:
+    record = Path(temp) / "release.json"
+    fetch(f"https://api.github.com/repos/{repo}/releases/tags/{args.tag}", record)
+    release = json.loads(record.read_bytes())
+if (release["tag_name"] != args.tag or release["draft"] or not release["assets"]
+        or release["html_url"] != base + "tag/" + args.tag):
+    raise SystemExit("Release identity mismatch")
+with ThreadPoolExecutor(max_workers=4) as pool:
+    files = dict(pool.map(verify, release["assets"]))
+manifests = [f for f in files if f.endswith("-SHA256SUMS.txt")]
+listed = {}
+for manifest in manifests:
+    prefix = manifest.removesuffix("-SHA256SUMS.txt")
+    for line in (args.out / manifest).read_text().splitlines():
+        digest, name = line.split("  ", 1)
+        if not name.startswith(prefix) or name in listed:
+            raise SystemExit("Invalid manifest entry")
+        listed[name] = digest
+if not manifests or listed != {k: v for k, v in files.items() if k not in manifests}:
+    raise SystemExit("Release checksums and public assets differ")
+if args.pin:
+    pin = {k: release[k] for k in ("tag_name", "html_url", "prerelease", "published_at")}
+    pin["assets"] = [{k: a[k] for k in ("name", "size", "digest", "browser_download_url")}
+                     for a in release["assets"] if not a["name"].endswith((".txt", ".json"))]
+    Path("website/releases.js").write_text("window.sigilRelease = " + json.dumps(pin, indent=2) + ";\n")
+print(f"{len(files)} public downloads verified against the API and {len(manifests)} platform manifests.")

@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths-ignore:
       - 'website/**'
+      - '.github/workflows/toolchains.yml'
+      - 'scripts/test-website.py'
+      - 'scripts/verify-release.py'
       - 'docs/**'
       - '**.md'
       - 'state.json'
@@ -165,10 +168,8 @@ jobs:
 
   prerelease:
     if: >-
-      always() && !cancelled() && needs.policy.result == 'success' &&
-      (needs.native.result == 'success' || needs.native.result == 'failure') &&
-      ((github.event_name == 'workflow_dispatch' && inputs.prerelease) ||
-      (github.event_name == 'push' && github.event.head_commit.message == 'Publish verified SIGIL v0.1.0-dev.1 prerelease')) &&
+      success() && github.event_name == 'workflow_dispatch' && inputs.prerelease &&
+      needs.policy.result == 'success' && needs.native.result == 'success' &&
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       github.ref == 'refs/heads/main'
@@ -188,7 +189,7 @@ jobs:
           merge-multiple: true
       - name: Verify reviewed version, packages and checksums
         env:
-          CONFIRMED: ${{ github.event_name == 'push' && 'v0.1.0-dev.1' || inputs.confirm_tag }}
+          CONFIRMED: ${{ inputs.confirm_tag }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/app/Cargo.toml", "rb"))["package"]["version"])')
           test "$CONFIRMED" = "v$version"

@@ -1,0 +1,192 @@
+//! Real executable workflows. All generated inputs stay under a fresh temporary directory.
+use super::*;
+use tempfile::{TempDir, tempdir};
+
+fn project(files: &[(&str, &str)]) -> TempDir {
+    let dir = tempdir().unwrap();
+    for (path, contents) in files {
+        let p = dir.path().join(path);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, contents).unwrap();
+    }
+    dir
+}
+
+fn run(root: &Path, kind: Kind, picker: &Picker, label: &str) -> String {
+    let cancel = Cancel::default();
+    let catalog = Catalog::scan(root, &cancel).unwrap();
+    let module = catalog.modules.iter().find(|m| m.kind == kind).unwrap();
+    let mut steps = picker
+        .actions(module, &catalog)
+        .0
+        .into_iter()
+        .find(|p| p.name == label)
+        .unwrap_or_else(|| panic!("Missing {kind:?} command {label}"))
+        .steps;
+    let mut result = String::new();
+    for step in &mut steps {
+        step.timeout = Some(Duration::from_secs(420));
+        let bytes = step
+            .capture(&cancel)
+            .unwrap_or_else(|e| panic!("{kind:?} {label}: {e}"));
+        result.push_str(&String::from_utf8_lossy(&bytes));
+    }
+    result
+}
+
+#[test]
+#[ignore = "requires Node, npm, Bash and Python"]
+fn script_development() {
+    let dir = project(&[
+        (
+            "package.json",
+            r#"{"name":"integration","private":true,"scripts":{"test":"node run.js"}}"#,
+        ),
+        (
+            "run.js",
+            "console.log([10, 12, 20].reduce((n, x) => n + x))\n",
+        ),
+        ("pyproject.toml", "[project]\nname='demo'\nversion='1.0'\n"),
+        ("run.py", "print(sum([10,12,20]))\n"),
+        ("run.sh", "echo $((10 + 12 + 20))\n"),
+    ]);
+    let root = dir.path();
+    let mut picker = Picker::default();
+    picker.reset();
+    assert!(run(root, Web, &picker, "Run test").trim().ends_with("42"));
+    for (kind, entry, label) in [
+        (Web, "run.js", "Node"),
+        (Python, "run.py", "Run"),
+        (Shell, "run.sh", "Run"),
+    ] {
+        picker.entry = entry.into();
+        assert_eq!(run(root, kind, &picker, label).trim(), "42");
+    }
+}
+
+#[test]
+#[ignore = "requires a C++ compiler, Make, CMake with CTest and Ninja"]
+fn native_build_tools() {
+    let dir = project(&[
+        (
+            "CMakeLists.txt",
+            "cmake_minimum_required(VERSION 3.16)\nproject(ToolCheck LANGUAGES CXX)\nenable_testing()\nadd_executable(num main.cpp)\nadd_test(NAME verify COMMAND num)\n",
+        ),
+        (
+            "main.cpp",
+            "#include <iostream>\nint main(){ const auto n=6*7;std::cout<<n;return n!=42;}\n",
+        ),
+        (
+            "Makefile",
+            "test:\n\t$(CXX) main.cpp -o mcheck\n\t./mcheck\n",
+        ),
+        (
+            "build.ninja",
+            "rule cc\n  command = c++ main.cpp -o ncheck\nbuild ncheck: cc main.cpp\n",
+        ),
+    ]);
+    let root = dir.path();
+    let picker = Picker::default();
+    for label in ["Configure", "Build"] {
+        run(root, CMake, &picker, label);
+    }
+    assert!(run(root, CMake, &picker, "Test").contains("100% tests passed"));
+    assert!(run(root, Make, &picker, "Test").trim().ends_with("42"));
+    run(root, Ninja, &picker, "Build");
+    let check = Step::new(root, root.join("ncheck"), &[]);
+    assert_eq!(check.capture(&Cancel::default()).unwrap(), b"42");
+}
+
+#[test]
+#[ignore = "requires a Go development toolchain"]
+fn go_module() {
+    let dir = project(&[
+        ("go.mod", "module local.example/command\n\ngo 1.21\n"),
+        (
+            "main.go",
+            "package main\nimport \"fmt\"\nfunc main() { fmt.Println(6*7) }\n",
+        ),
+    ]);
+    let picker = Picker::default();
+    run(dir.path(), Go, &picker, "Build");
+    assert_eq!(run(dir.path(), Go, &picker, "Run").trim(), "42");
+}
+
+#[test]
+#[ignore = "requires JDK 17, Gradle 8.11.1, a prepared SDK 35 with build-tools 35.0.0 and Google Maven"]
+fn android_debug() {
+    let sdk = PathBuf::from(std::env::var_os("ANDROID_HOME").expect("Set ANDROID_HOME"));
+    assert!(sdk.join("platforms/android-35/android.jar").is_file());
+    assert!(sdk.join("build-tools/35.0.0").is_dir());
+    let dir = project(&[
+        (
+            "settings.gradle",
+            "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositories { google(); mavenCentral() } }\nrootProject.name='EditorProbe'\ninclude ':app'\n",
+        ),
+        (
+            "gradle.properties",
+            "android.builder.sdkDownload=false\norg.gradle.daemon=false\norg.gradle.workers.max=2\n",
+        ),
+        (
+            "app/build.gradle",
+            "plugins { id 'com.android.application' version '8.9.2' }\nandroid { namespace 'org.example.sigilcheck'; compileSdk 35; defaultConfig { applicationId 'org.example.sigilcheck'; minSdk 24; targetSdk 35; versionCode 1; versionName '1.0' } }\n",
+        ),
+        (
+            "app/src/main/AndroidManifest.xml",
+            r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="EditorProbe"><activity android:name=".Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>"#,
+        ),
+        (
+            "app/src/main/java/org/example/sigilcheck/Main.java",
+            "package org.example.sigilcheck;\npublic class Main extends android.app.Activity { public void onCreate(android.os.Bundle s) { super.onCreate(s); android.widget.TextView v = new android.widget.TextView(this); v.setText(String.valueOf(6*7)); setContentView(v); } }\n",
+        ),
+    ]);
+    let mut picker = Picker::default();
+    picker.reset();
+    let root = dir.path();
+    for (label, output) in [
+        ("APK", "app/build/outputs/apk/debug/app-debug.apk"),
+        ("AAB", "app/build/outputs/bundle/debug/app-debug.aab"),
+    ] {
+        run(root, Android, &picker, label);
+        let file = root.join(output);
+        assert!(file.metadata().unwrap().len() > 1000);
+        assert!(fs::read(&file).unwrap().starts_with(b"PK"));
+        println!("{label} generated {} bytes", file.metadata().unwrap().len());
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires Xcode with an iOS Simulator runtime"]
+fn apple_platforms() {
+    let dir = project(&[
+        (
+            "Package.swift",
+            "// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Probe\", platforms: [.iOS(.v16)], products: [.library(name:\"Probe\",targets:[\"Probe\"])], targets:[.target(name:\"Probe\"), .testTarget(name:\"ProbeTests\",dependencies:[\"Probe\"])])\n",
+        ),
+        (
+            "Sources/Probe/Probe.swift",
+            "public func product(_ a: Int, _ b: Int) -> Int { a * b }\n",
+        ),
+        (
+            "Tests/ProbeTests/ProbeTests.swift",
+            "import XCTest\nimport Probe\nfinal class ProductTests: XCTestCase { func testProduct() { XCTAssertEqual(product(6,7),42) } }\n",
+        ),
+    ]);
+    let mut picker = Picker::default();
+    picker.reset();
+    let root = dir.path();
+    run(root, Swift, &picker, "Build package");
+    run(root, Swift, &picker, "Test package");
+    run(root, Swift, &picker, "Xcode version");
+    let devices = run(root, Swift, &picker, "Simulators");
+    let id = regex::Regex::new(r"iPhone[^\n]*?\(([A-Fa-f0-9-]{36})\)")
+        .unwrap()
+        .captures(&devices)
+        .expect("Install an available iOS Simulator")[1]
+        .to_owned();
+    picker.device = id;
+    picker.scheme = "Probe".into();
+    let out = run(root, Swift, &picker, "Build");
+    assert!(out.contains("BUILD SUCCEEDED"));
+}

@@ -104,7 +104,7 @@ function setupDownloads() {
       const m=a.name.match(matcher);
       if(!m || m[1]!==release.tag_name.slice(1) || a.browser_download_url!==base+release.tag_name+'/'+a.name ||
           !(a.size>0) || !/^sha256:[0-9a-f]{64}$/.test(a.digest))return [];
-      return [{...a,os:m[2],arch:m[3]==='x86_64'?'x64':'ARM64',format:m[4]}];
+      return [{...a,os:m[2],arch:m[3]==='x86_64'?'x64':m[2]==='macos'?'Apple Silicon':'ARM64',format:m[4]}];
     }).sort((a,b)=>Object.keys(labels).indexOf(a.format)-Object.keys(labels).indexOf(b.format));
   }
   function show() {
@@ -121,7 +121,7 @@ function setupDownloads() {
     }
     if (current.prerelease) area.append(node('p',{
       windows:'Unsigned Windows build. SmartScreen may warn you. Check the SHA-256 before installing.',
-      macos:'Ad hoc signed, without Apple notarization. Gatekeeper may block this build.',
+      macos:'Apple Silicon only. Ad hoc signed without Apple notarization. Gatekeeper may block this build.',
       linux:'Unsigned Linux packages. Compare your file with the SHA-256 below before installing.'
     }[selected]));
     for (const file of available) {
