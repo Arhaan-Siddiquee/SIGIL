@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       extra_architectures:
-        description: Include public ARM Linux and Intel macOS native runners
+        description: Include public ARM Linux, ARM Windows and Intel macOS runners
         type: boolean
         default: false
       prerelease:
@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.extra_architectures && github.event.repository.private == false && '["ubuntu-24.04", "windows-2025", "macos-15", "ubuntu-24.04-arm", "macos-15-intel"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+        runner: ${{ fromJSON(github.event.repository.private == false && ((github.event_name == 'workflow_dispatch' && inputs.extra_architectures) || (github.event_name == 'push' && github.actor == github.repository_owner && github.event.head_commit.message == 'Publish tested prerelease v0.1.0-dev.4')) && '["ubuntu-24.04", "windows-2025", "macos-15", "ubuntu-24.04-arm", "macos-15-intel", "windows-11-arm"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
     steps:
@@ -79,6 +79,9 @@ jobs:
       - name: Install stable Rust with Clippy
         shell: bash
         run: |
+          if [[ "$RUNNER_OS" == Windows && "$RUNNER_ARCH" == ARM64 ]]; then
+            rustup set default-host aarch64-pc-windows-msvc
+          fi
           rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
           rustc -vV
@@ -127,6 +130,7 @@ jobs:
           xvfb-run -a bash packaging/smoke-linux.sh
           xvfb-run -a /usr/bin/python3 scripts/x11-history.py /usr/bin/sigil-editor
           xvfb-run -a bash scripts/ui-smoke.sh /usr/bin/sigil-editor
+          xvfb-run -a -s '-screen 0 1400x900x24' /usr/bin/python3 scripts/x11-panes.py /usr/bin/sigil-editor
       - name: Windows install and uninstall smoke test
         if: runner.os == 'Windows'
         shell: pwsh
@@ -203,7 +207,8 @@ jobs:
 
   prerelease:
     if: >-
-      success() && github.event_name == 'workflow_dispatch' && inputs.prerelease &&
+      success() && ((github.event_name == 'workflow_dispatch' && inputs.prerelease) ||
+      (github.event_name == 'push' && github.event.head_commit.message == 'Publish tested prerelease v0.1.0-dev.4')) &&
       needs.policy.result == 'success' && needs.native.result == 'success' &&
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
@@ -224,13 +229,18 @@ jobs:
           merge-multiple: true
       - name: Verify reviewed version, packages and checksums
         env:
-          CONFIRMED: ${{ inputs.confirm_tag }}
+          CONFIRMED: ${{ github.event_name == 'push' && 'v0.1.0-dev.4' || inputs.confirm_tag }}
+          EXTRA: ${{ github.event_name == 'push' || inputs.extra_architectures }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/app/Cargo.toml", "rb"))["package"]["version"])')
           test "$CONFIRMED" = "v$version"
           echo "SIGIL_TAG=v$version" >> "$GITHUB_ENV"
           cd dist
-          for target in linux-x86_64 windows-x86_64 macos-aarch64; do
+          targets=(linux-x86_64 windows-x86_64 macos-aarch64)
+          if [[ "$EXTRA" == "true" ]]; then
+            targets+=(linux-aarch64 windows-aarch64 macos-x86_64)
+          fi
+          for target in "${targets[@]}"; do
             test -s "SIGIL-$version-$target-SHA256SUMS.txt"
           done
           for manifest in *-SHA256SUMS.txt; do sha256sum -c "$manifest"; done

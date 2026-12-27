@@ -1,6 +1,6 @@
 [package]
 name = "sigil-editor"
-version = "0.1.0-dev.3"
+version = "0.1.0-dev.4"
 edition = "2024"
 [dependencies]
 eframe = { version = "=0.33.3", default-features = false, features = ["default_fonts","accesskit","wgpu","wayland","x11"] }

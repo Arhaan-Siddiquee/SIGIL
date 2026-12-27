@@ -11,3 +11,21 @@ Select | x extends to a line, s selects by regex, K filters selections, % select
 Shared commands | Use the palette for number selections, upper and lower case and Pipe. Review command execution and trust first
 
 Mappings, leader substitution and operators have limited combinations. Complete visual block behavior, text objects, jump lists, register semantics, recursive mappings, Ex commands and Helix/Kakoune parity remain open. Shell output is external data. Review the result and undo before saving if necessary.
+
+## Panes in dev.4
+
+Use **View → Split right** or **Split down** to split the active pane. Each split shows the next tab outside the current layout or creates an untitled buffer. The shared tab strip can put another document into the active pane. Choosing a visible document focuses it in place. Drag a divider to resize or double-click it to balance the two sides.
+
+Keys | Action
+---|---
+Ctrl+Backslash | Toggle between one pane and a side-by-side split
+Ctrl+Alt+Backslash | Split right, including inside an existing split
+Ctrl+Shift+Backslash | Split below
+F6 and Shift+F6 | Next and previous pane
+Ctrl+Alt+W | Close the pane while keeping its tab
+Ctrl+W | Close the document with an unsaved-change check
+Ctrl+Alt+F | Toggle focus mode with tabs and status visible
+Ctrl+Alt+Z | Toggle Zen mode
+F11 | Toggle fullscreen
+
+The view temporarily falls back to the active pane when the window is too small. Up to 16 file-backed tabs reopen at startup. The active file, visible panes and pins have priority. Unsaved content stays in the separate recovery workflow. An explicit startup file or `--new-window` skips session restoration. A document can appear in only one pane at a time.

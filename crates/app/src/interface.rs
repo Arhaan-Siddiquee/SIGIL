@@ -151,6 +151,12 @@ impl App {
                                     "Quick open",
                                     "Toggle sidebar",
                                     "Split",
+                                    "Split right",
+                                    "Split down",
+                                    "Next pane",
+                                    "Previous pane",
+                                    "Close pane",
+                                    "Focus mode",
                                     "Wrap",
                                     "Relative numbers",
                                     "Minimap",
@@ -224,8 +230,11 @@ impl App {
                         {
                             self.command("Mode", ctx)
                         }
+                        if self.focus_only && quiet(ui, "Exit focus", "Restore pane layout") {
+                            self.command("Focus mode", ctx)
+                        }
                         if quiet(ui, "Files", "Toggle sidebar") {
-                            self.side = !self.side
+                            self.command("Toggle sidebar", ctx)
                         }
                         if self.pending > 0 {
                             ui.spinner();
@@ -275,6 +284,8 @@ impl App {
                         });
                     });
                 });
+        }
+        if !self.zen && !self.focus_only {
             TopBottomPanel::bottom(if self.bottom.is_empty() {
                 "dock_closed"
             } else {
@@ -334,40 +345,7 @@ impl App {
                 if self.tabs.is_empty() {
                     return;
                 }
-                if let Some(index) = self.tabs.iter().position(|t| Some(t.id) == self.split)
-                    && index != self.current
-                {
-                    let old = self.tabs[self.current].id;
-                    let size = ui.available_size();
-                    let mut switch = false;
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(1., 0.);
-                        for i in [self.current, index] {
-                            ui.allocate_ui_with_layout(
-                                vec2((size.x - 2.) * 0.5, size.y),
-                                Layout::top_down(Align::Min),
-                                |ui| {
-                                    ui.set_max_width((size.x - 2.) * 0.5);
-                                    ui.push_id(self.tabs[i].id, |ui| {
-                                        if i != self.current {
-                                            ui.weak(self.tabs[i].name());
-                                        }
-                                        if self.draw(ui, i) && i != self.current {
-                                            switch = true
-                                        }
-                                    });
-                                },
-                            );
-                        }
-                    });
-                    if switch {
-                        self.current = index;
-                        self.split = Some(old);
-                        self.focus()
-                    }
-                } else {
-                    self.draw(ui, self.current);
-                }
+                self.draw_groups(ui, c);
             });
         if self.settings {
             self.preferences(ctx)
@@ -394,6 +372,108 @@ impl App {
                         });
                     });
                 });
+        }
+    }
+    fn draw_groups(&mut self, ui: &mut Ui, c: Colors) {
+        let active = self.tabs[self.current].id;
+        self.groups.show(active);
+        let panels = if self.groups.multiple() && !self.focus_only && !self.zen {
+            self.groups.arrange(ui)
+        } else {
+            Vec::new()
+        };
+        if panels.is_empty() {
+            if self.groups.multiple() && !self.focus_only && !self.zen {
+                ui.weak("Active pane only · Enlarge the window or use F6");
+            }
+            // A change of layout changes the canvas widget ID. Give the active
+            // editor focus again, but leave the terminal and tool inputs alone.
+            if ui
+                .data_mut(|m| m.remove_temp::<bool>(Id::new("multiview")))
+                .is_some()
+            {
+                self.focus()
+            }
+            self.draw(ui, self.current);
+            return;
+        }
+        if !ui.data_mut(|m| m.get_temp::<bool>(Id::new("multiview")).unwrap_or_default()) {
+            ui.data_mut(|m| m.insert_temp(Id::new("multiview"), true));
+            self.focus()
+        }
+        let mut select = None;
+        let mut close = None;
+        let clip = ui.clip_rect();
+        for (id, rect) in panels {
+            let Some(i) = self.tabs.iter().position(|t| t.id == id) else {
+                continue;
+            };
+            let tab = &self.tabs[i];
+            let title = format!(
+                "{}{}",
+                tab.name(),
+                if tab.buf.dirty() { "   ●" } else { "" }
+            );
+            let mut panel = ui.new_child(
+                UiBuilder::new()
+                    .id_salt(("pane", id))
+                    .max_rect(rect)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            panel.set_clip_rect(clip.intersect(rect));
+            panel.spacing_mut().item_spacing = vec2(3., 0.);
+            let header = rect.with_max_y(rect.min.y + 25.);
+            panel.painter().rect_filled(header, 0., c.pane);
+            if id == active {
+                panel
+                    .painter()
+                    .rect_filled(header.with_max_y(header.min.y + 2.), 0., c.accent);
+            }
+            panel.allocate_ui_with_layout(
+                vec2(header.width(), 25.),
+                Layout::right_to_left(Align::Center),
+                |ui| {
+                    ui.add_space(4.);
+                    if ui
+                        .small_button("×")
+                        .on_hover_text("Close pane and keep tab open")
+                        .clicked()
+                    {
+                        close = Some(id);
+                    }
+                    let label = RichText::new(title).size(12.).color(if id == active {
+                        c.accent
+                    } else {
+                        c.muted
+                    });
+                    let button = Button::new(label).frame(false).truncate();
+                    if ui
+                        .add_sized([ui.available_width(), 22.], button)
+                        .on_hover_text(
+                            tab.path
+                                .as_ref()
+                                .map_or_else(|| tab.name(), |p| p.display().to_string()),
+                        )
+                        .clicked()
+                    {
+                        select = Some(i);
+                    }
+                },
+            );
+            if self.draw(&mut panel, i) && id != active {
+                select = Some(i)
+            }
+        }
+        if let Some(id) = close {
+            select = self
+                .groups
+                .remove(id)
+                .and_then(|next| self.tabs.iter().position(|t| t.id == next))
+                .or(Some(self.current));
+        }
+        if let Some(i) = select {
+            self.current = i;
+            self.focus();
         }
     }
     fn draw(&mut self, ui: &mut Ui, i: usize) -> bool {
@@ -548,9 +628,32 @@ impl App {
                                     .filter(|(_, t)| t.pinned == pin)
                                 {
                                     let active = self.current == i;
+                                    if t.pinned {
+                                        let (badge, response) =
+                                            ui.allocate_exact_size(vec2(10., 14.), Sense::hover());
+                                        let pos = badge.center();
+                                        let paint = ui.painter();
+                                        let tint = if active { c.accent } else { c.muted };
+                                        paint.rect_filled(
+                                            Rect::from_center_size(
+                                                pos - vec2(0., 3.),
+                                                vec2(6., 5.),
+                                            ),
+                                            1.,
+                                            tint,
+                                        );
+                                        paint.line_segment(
+                                            [pos - vec2(4., 0.), pos + vec2(4., 0.)],
+                                            Stroke::new(1.5_f32, tint),
+                                        );
+                                        paint.line_segment(
+                                            [pos, pos + vec2(0., 5.)],
+                                            Stroke::new(1.5_f32, tint),
+                                        );
+                                        response.on_hover_text("Pinned tab");
+                                    }
                                     let name = format!(
-                                        "{}{}{}",
-                                        if t.pinned { "◆  " } else { "" },
+                                        "{}{}",
                                         t.name(),
                                         if t.buf.dirty() { "  ●" } else { "" }
                                     );
@@ -586,6 +689,7 @@ impl App {
                                             .clicked()
                                         {
                                             t.pinned = !t.pinned;
+                                            self.groups.changed = true;
                                             t.preview = false;
                                             ui.close()
                                         }
@@ -605,7 +709,19 @@ impl App {
                             if quiet(ui, "+", "New file") {
                                 self.command("New", ui.ctx())
                             }
-                            if self.tabs.len() > 1 && quiet(ui, "◫", "Split editor") {
+                            if quiet(
+                                ui,
+                                if self.groups.multiple() {
+                                    "One pane"
+                                } else {
+                                    "Split"
+                                },
+                                if self.groups.multiple() {
+                                    "Return to one pane"
+                                } else {
+                                    "Split editor"
+                                },
+                            ) {
                                 self.command("Split", ui.ctx())
                             }
                         });

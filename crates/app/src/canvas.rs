@@ -210,7 +210,7 @@ impl View {
         let response = response.on_hover_cursor(CursorIcon::Text);
         response.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "Source editor"));
         let active = response.clicked() || response.drag_started();
-        if active || self.focus {
+        if active || (self.focus && interact) {
             response.request_focus();
             self.focus = false
         }

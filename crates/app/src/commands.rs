@@ -29,6 +29,12 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Close", "Ctrl+W"),
     ("New window", "Ctrl+Shift+N"),
     ("Split", "Ctrl+Backslash"),
+    ("Split right", "Ctrl+Alt+Backslash"),
+    ("Split down", "Ctrl+Shift+Backslash"),
+    ("Close pane", "Ctrl+Alt+W"),
+    ("Next pane", "F6"),
+    ("Previous pane", "Shift+F6"),
+    ("Focus mode", "Ctrl+Alt+F"),
     ("Toggle sidebar", "Ctrl+B"),
     ("Terminal", "Ctrl+Backtick"),
     ("Find", "Ctrl+F"),
@@ -161,9 +167,26 @@ impl App {
             let binding = self.cfg.keys.get(name).map_or(default, String::as_str);
             if let Some(sc) = shortcut(binding)
                 && ctx.input_mut(|i| {
-                   let Some(at)=i.events.iter().position(|ev|matches!(ev,egui::Event::Key{key,modifiers,pressed:true,..} if *key==sc.logical_key && modifiers.matches_exact(sc.modifiers))) else{return false};
-                   i.events.remove(at);
-                   true
+                    let Some(at) = i.events.iter().position(|ev| {
+                        let egui::Event::Key {
+                            key,
+                            modifiers,
+                            pressed: true,
+                            ..
+                        } = ev
+                        else {
+                            return false;
+                        };
+                        // Shift+backslash is reported as a pipe by some keyboard layouts.
+                        let shifted = modifiers.shift
+                            && *key == Key::Pipe
+                            && sc.logical_key == Key::Backslash;
+                        (*key == sc.logical_key || shifted) && modifiers.matches_exact(sc.modifiers)
+                    }) else {
+                        return false;
+                    };
+                    i.events.remove(at);
+                    true
                 })
             {
                 found = Some(name);
@@ -186,13 +209,44 @@ impl App {
             }
         }
     }
+    fn split_pane(&mut self, direction: panes::Direction) {
+        if self.tabs.is_empty() {
+            self.notice("Open a file to split the editor");
+            return;
+        }
+        self.groups.show(self.tabs[self.current].id);
+        let visible = self.groups.order();
+        if visible.len() >= panes::LIMIT {
+            self.notice("Close a pane before adding another");
+            return;
+        }
+        let old = self.current;
+        let next = (1..self.tabs.len())
+            .map(|d| (old + d) % self.tabs.len())
+            .find(|&i| !visible.contains(&self.tabs[i].id));
+        let i = if let Some(i) = next {
+            i
+        } else {
+            // Give a new pane its own untitled buffer until the user opens a file.
+            self.add(Buffer::new(""), None, None, false);
+            self.groups.show(self.tabs[old].id);
+            self.current
+        };
+        if self.groups.split(self.tabs[i].id, direction) {
+            self.zen = false;
+            self.focus_only = false;
+            self.current = i;
+            self.focus();
+        }
+    }
     pub fn command(&mut self, cmd: &str, ctx: &Context) {
         if TOOLS.contains(&cmd) {
-            if self.bottom == cmd {
+            if self.bottom == cmd && !self.focus_only && !self.zen {
                 self.bottom.clear();
                 self.focus()
             } else {
                 self.bottom = cmd.into();
+                self.focus_only = false;
                 self.zen = false
             }
             return;
@@ -224,16 +278,39 @@ impl App {
             }
             "Save" => self.save(None, false),
             "Close" => self.close_tab(self.current),
-            "Split" => {
-                if self.split.is_some() {
-                    self.split = None
-                } else if self.tabs.len() >= 2 {
-                    self.split = Some(self.tabs[(self.current + 1) % self.tabs.len()].id)
+            "Split" if self.groups.multiple() => {
+                self.groups.single();
+                self.focus()
+            }
+            "Split" | "Split right" => self.split_pane(panes::Direction::Right),
+            "Split down" => self.split_pane(panes::Direction::Down),
+            "Close pane" | "Next pane" | "Previous pane" => {
+                if self.groups.multiple() {
+                    let next = if cmd == "Close pane" {
+                        self.groups.remove(self.tabs[self.current].id)
+                    } else {
+                        self.groups.step(cmd == "Previous pane")
+                    };
+                    if let Some(id) = next
+                        && let Some(i) = self.tabs.iter().position(|t| t.id == id)
+                    {
+                        self.current = i;
+                        self.focus();
+                    }
                 } else {
-                    self.notice("Open another document to split the editor")
+                    self.notice("Only one pane is open")
                 }
             }
-            "Toggle sidebar" => self.side = !self.side,
+            "Focus mode" => {
+                self.zen = false;
+                self.focus_only = !self.focus_only;
+                self.focus();
+            }
+            "Toggle sidebar" => {
+                self.side = self.focus_only || self.zen || !self.side;
+                self.focus_only = false;
+                self.zen = false;
+            }
             "Close panel" => {
                 self.bottom.clear();
                 self.focus()
@@ -308,6 +385,7 @@ impl App {
                         }
                         "Pin tab" => {
                             t.pinned = !t.pinned;
+                            self.groups.changed = true;
                             t.preview = false
                         }
                         "Back" => {

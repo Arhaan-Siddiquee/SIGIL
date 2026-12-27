@@ -6,6 +6,7 @@ mod commands;
 mod config;
 mod interface;
 mod keys;
+mod panes;
 mod storage;
 use brand::{NAME, VERSION};
 use config::Settings;
@@ -45,7 +46,9 @@ struct App {
     renderer: Option<canvas::Renderer>,
     tabs: Vec<Tab>,
     current: usize,
-    split: Option<u64>,
+    groups: panes::Groups,
+    focus_only: bool,
+    restoring: Option<storage::Restore>,
     serial: u64,
     lang: Language,
     tools: Workbench,
@@ -90,7 +93,9 @@ impl App {
             renderer: None,
             tabs: vec![],
             current: 0,
-            split: None,
+            groups: Default::default(),
+            focus_only: false,
+            restoring: None,
             serial: stamp(),
             lang: Default::default(),
             tools: Default::default(),
@@ -137,6 +142,7 @@ impl App {
     }
     fn focus(&mut self) {
         if let Some(t) = self.tabs.get_mut(self.current) {
+            self.groups.show(t.id);
             t.focus()
         }
     }

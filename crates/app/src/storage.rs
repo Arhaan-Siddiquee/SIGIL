@@ -52,6 +52,32 @@ struct Session {
     recent: Vec<PathBuf>,
     open: Vec<(PathBuf, usize)>,
     active: Option<PathBuf>,
+    panes: Option<panes::Pane<PathBuf>>,
+    pinned: Vec<PathBuf>,
+}
+impl Session {
+    fn startup_files(&self) -> Vec<(PathBuf, usize)> {
+        let mut visible = HashSet::new();
+        if let Some(panes) = &self.panes {
+            panes.collect(&mut visible)
+        }
+        let pins: HashSet<_> = self.pinned.iter().collect();
+        let mut files = self.open.clone();
+        // Preserve order inside each priority group. Issue at most 16 concurrent requests.
+        files.sort_by_key(|(p, _)| {
+            (
+                Some(p) != self.active.as_ref(),
+                !visible.contains(p),
+                !pins.contains(p),
+            )
+        });
+        files.truncate(panes::LIMIT);
+        files
+    }
+}
+pub struct Restore {
+    data: Session,
+    left: usize,
 }
 pub struct Page {
     pub file: Arc<LargeFile>,
@@ -143,6 +169,7 @@ impl App {
                 .ok()
                 .and_then(|s| serde_json::from_slice::<Session>(&s).ok())
                 .unwrap_or_default();
+            let files = session.startup_files();
             let mut recover = Vec::new();
             if let Ok(items) = fs::read_dir(home().join("recovery")) {
                 for e in items.flatten().take(128) {
@@ -161,14 +188,18 @@ impl App {
                     app.notice(err)
                 }
                 app.recovery = recover;
-                app.recent = session.recent;
+                app.recent = session.recent.clone();
                 if args.is_empty() && !app.fresh {
-                    app.roots = session.roots;
+                    app.roots = session.roots.clone();
                     app.scan();
-                    let mut files = session.open;
-                    files.sort_by_key(|(p, _)| Some(p) == session.active.as_ref());
-                    for (p, line) in files.into_iter().take(16) {
-                        app.open(p, Some((line, 0)), false, false)
+                    if !files.is_empty() {
+                        app.restoring = Some(Restore {
+                            data: session,
+                            left: files.len(),
+                        });
+                        for (p, line) in files {
+                            app.open_internal(p, Some((line, 0)), false, false, true);
+                        }
                     }
                 } else {
                     for p in args {
@@ -179,11 +210,65 @@ impl App {
             })
         });
     }
-    pub fn session(&mut self) {
-        if !self.ready {
+    fn restored(&mut self) {
+        let Some(pending) = &mut self.restoring else {
+            return;
+        };
+        pending.left -= 1;
+        if pending.left != 0 {
             return;
         }
+        let Some(restore) = self.restoring.take() else {
+            return;
+        };
+        let s = restore.data;
+        self.tabs.sort_by_key(|t| {
+            s.open
+                .iter()
+                .position(|(p, _)| t.path.as_ref() == Some(p))
+                .unwrap_or(usize::MAX)
+        });
+        for tab in &mut self.tabs {
+            tab.pinned = tab.path.as_ref().is_some_and(|p| s.pinned.contains(p));
+            tab.view.focus = false;
+        }
+        self.groups = panes::Groups::restore(s.panes.as_ref(), |path| {
+            self.tabs
+                .iter()
+                .find(|t| t.path.as_ref() == Some(path))
+                .map(|t| t.id)
+        });
+        self.current = s
+            .active
+            .and_then(|p| self.tabs.iter().position(|t| t.path.as_ref() == Some(&p)))
+            .or_else(|| {
+                self.groups
+                    .order()
+                    .first()
+                    .and_then(|id| self.tabs.iter().position(|t| t.id == *id))
+            })
+            .unwrap_or_default();
+        self.focus();
+        self.session();
+    }
+    pub fn session(&mut self) {
+        if !self.ready || self.restoring.is_some() {
+            return;
+        }
+        if let Some(t) = self.tabs.get(self.current) {
+            self.groups.show(t.id);
+        }
+        self.groups.changed = false;
         let data = Session {
+            panes: self
+                .groups
+                .snapshot(|id| self.tabs.iter().find(|t| t.id == id)?.path.clone()),
+            pinned: self
+                .tabs
+                .iter()
+                .filter(|t| t.pinned)
+                .filter_map(|t| t.path.clone())
+                .collect(),
             roots: self.roots.clone(),
             recent: self.recent.clone(),
             active: self.tabs.get(self.current).and_then(|t| t.path.clone()),
@@ -313,14 +398,29 @@ impl App {
         if i < self.current || self.current == self.tabs.len() {
             self.current = self.current.saturating_sub(1)
         }
-        if self.split == Some(old.id) {
-            self.split = None
+        if let Some(next) = self.groups.remove(old.id)
+            && let Some(index) = self.tabs.iter().position(|t| t.id == next)
+        {
+            self.current = index;
         }
         self.focus();
         self.session();
     }
     pub fn open(&mut self, p: PathBuf, loc: Option<(usize, usize)>, reload: bool, preview: bool) {
-        if !reload && let Some(i) = self.tabs.iter().position(|t| t.path.as_ref() == Some(&p)) {
+        self.open_internal(p, loc, reload, preview, false)
+    }
+    fn open_internal(
+        &mut self,
+        p: PathBuf,
+        loc: Option<(usize, usize)>,
+        reload: bool,
+        preview: bool,
+        restoring: bool,
+    ) {
+        if !restoring
+            && !reload
+            && let Some(i) = self.tabs.iter().position(|t| t.path.as_ref() == Some(&p))
+        {
             self.current = i;
             self.tabs[i].preview &= preview;
             self.navigate(loc);
@@ -333,7 +433,7 @@ impl App {
             .iter()
             .find(|t| t.path.as_ref() == Some(&p))
             .map(|t| (t.id, t.buf.id()));
-        self.job(false, move || {
+        let task = move || -> Reply {
             let p = match p.canonicalize() {
                 Ok(p) => p,
                 Err(e) => return message(format!("{} · {e}", p.display())),
@@ -381,7 +481,19 @@ impl App {
                 }
                 app.navigate(loc);
             })
-        });
+        };
+        if !self.job(false, move || {
+            let apply = task();
+            Box::new(move |app| {
+                apply(app);
+                if restoring {
+                    app.restored()
+                }
+            })
+        }) && restoring
+        {
+            self.restored();
+        }
     }
     pub fn navigate(&mut self, loc: Option<(usize, usize)>) {
         if let Some(t) = self.tabs.get_mut(self.current) {
@@ -465,6 +577,9 @@ impl App {
         });
     }
     pub fn maintain(&mut self, ctx: &egui::Context) {
+        if self.groups.changed {
+            self.session()
+        }
         let now = Instant::now();
         let mut jobs = vec![];
         let mut autosave = false;
@@ -658,5 +773,29 @@ impl App {
                 }),
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+    #[test]
+    fn legacy_session_and_startup_limit() {
+        let mut s: Session =
+            serde_json::from_str(r#"{"open":[["src/lib.rs",12]],"active":"src/lib.rs"}"#).unwrap();
+        assert!(s.panes.is_none() && s.pinned.is_empty());
+        assert_eq!(s.startup_files(), vec![(PathBuf::from("src/lib.rs"), 12)]);
+        s.open = (0..40)
+            .map(|i| (PathBuf::from(format!("file-{i}")), i))
+            .collect();
+        s.pinned.push("file-33".into());
+        s.active = Some("file-39".into());
+        s.panes = Some(panes::Pane::Tab("file-34".into()));
+        let start = s.startup_files();
+        assert_eq!(start.len(), panes::LIMIT);
+        assert_eq!(
+            start[..4].iter().map(|(_, n)| *n).collect::<Vec<_>>(),
+            [39, 34, 33, 0]
+        );
     }
 }

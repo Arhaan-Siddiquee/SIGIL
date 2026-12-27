@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-dev.4 · Editor panes
+
+- Split a pane to the right or below. Drag a divider to resize, or double-click to balance it. F6 and Shift+F6 switch between panes. Closing a pane keeps the tab available.
+- Focus mode temporarily hides other panes and tools. Zen hides the rest of the interface.
+- Reopening a saved session restores file-backed tabs, pins, pane sizes and focus. Missing files collapse their own branch. Startup prioritizes the active file, visible panes and pins within a 16-file limit.
+- Added a keyboard test that edits three real files, resizes the view and relaunches the installed desktop.
+
+
 ## 0.1.0-dev.3 · Linux accessibility reliability
 
 - The Linux D-Bus transport accepts forward-compatible header fields and flags. This addresses the service interruption described in RUSTSEC-2026-0724 through a local backport. See [security notes](SECURITY.md).
