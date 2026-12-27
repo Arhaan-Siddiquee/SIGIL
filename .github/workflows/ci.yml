@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(github.event.repository.private == false && ((github.event_name == 'workflow_dispatch' && inputs.extra_architectures) || (github.event_name == 'push' && github.actor == github.repository_owner && github.event.head_commit.message == 'Publish tested prerelease v0.1.0-dev.4')) && '["ubuntu-24.04", "windows-2025", "macos-15", "ubuntu-24.04-arm", "macos-15-intel", "windows-11-arm"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+        runner: ${{ fromJSON(github.event.repository.private == false && ((github.event_name == 'workflow_dispatch' && inputs.extra_architectures) || (github.event_name == 'push' && github.actor == github.repository_owner && github.event.head_commit.message == 'Qualify v0.1.0-dev.4 and publish after all native checks')) && '["ubuntu-24.04", "windows-2025", "macos-15", "ubuntu-24.04-arm", "macos-15-intel", "windows-11-arm"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
     steps:
@@ -99,9 +99,6 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends desktop-file-utils libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2 mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool rpm python3-xlib
-      - name: macOS icon tools
-        if: runner.os == 'macOS'
-        run: brew list librsvg >/dev/null || brew install librsvg
       - name: Windows packaging tools
         if: runner.os == 'Windows'
         shell: pwsh
@@ -109,12 +106,6 @@ jobs:
           if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
             choco install innosetup --no-progress --yes
             if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
-          }
-          if (!(Get-Command magick -ErrorAction SilentlyContinue)) {
-            choco install imagemagick --no-progress --yes
-            if ($LASTEXITCODE) { throw 'ImageMagick installation failed' }
-            $dir = (Get-ChildItem 'C:\Program Files\ImageMagick*' -Directory | Select-Object -Last 1).FullName
-            $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           }
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
@@ -208,7 +199,7 @@ jobs:
   prerelease:
     if: >-
       success() && ((github.event_name == 'workflow_dispatch' && inputs.prerelease) ||
-      (github.event_name == 'push' && github.event.head_commit.message == 'Publish tested prerelease v0.1.0-dev.4')) &&
+      (github.event_name == 'push' && github.event.head_commit.message == 'Qualify v0.1.0-dev.4 and publish after all native checks')) &&
       needs.policy.result == 'success' && needs.native.result == 'success' &&
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&

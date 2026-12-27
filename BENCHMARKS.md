@@ -52,3 +52,9 @@ The downloaded x64 DEB opened a 3 GiB + 9 byte sparse text file and found a mark
 The same X11 harness measured 1231.71, 711.65, 1457.52, 692.23 and 646.37 ms from process creation to a visible window. Median time was 711.65 ms, 36.42 ms above the previous median. The four repeats after the first launch had a median of 701.94 ms. This misses the 500 ms target. The harness does not flush the page cache or measure the first rendered text. Two out of five windows took over a second.
 
 Median RSS was 88,156 KiB (86.1 MiB), 176 KiB below the previous median. CPU use over five seconds of idle time was 0.198%, 0%, 0%, 0.199% and 0% of one core. The five samples showed no child processes. The release build opened the 3 GiB + 9 byte sparse file in read-only mode, located the marker and peaked at 94,092 KiB RSS. No measurements establish physical display performance or 120 Hz rendering.
+
+## 0.1.0-dev.4
+
+Five release launches with the same X11 software Vulkan harness took 517.14, 554.23, 546.40, 559.98 and 556.47 ms to map. The median was 554.23 ms. Repeats after the first launch had a median of 555.35 ms, still above 500 ms. These measurements are sensitive to host load. Median RSS was 88,140 KiB (86.1 MiB). Five-second idle CPU samples were 0%, 0%, 0.2%, 0.2% and 0.199% of one core. The samples showed no child processes.
+
+During a separate [local model review](crates/agent/README.md#local-inference-through-the-desktop) the editor process showed 99,904 KiB RSS after undo. The separately launched llama.cpp server with Qwen2.5-Coder-0.5B-Instruct Q4_K_M showed 618,152 KiB RSS. These are individual snapshots. Neither measures private or GPU memory.

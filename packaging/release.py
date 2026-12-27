@@ -275,8 +275,7 @@ def windows(binary, tmp, out):
     exe = stage / binary.name
     shutil.copy2(binary, exe)
     shutil.copy2(SVG, stage / "sigil.svg")
-    # ImageMagick renders the project's own vector artwork for Windows shell icons.
-    run("magick", "-background", "none", SVG, "-define", "icon:auto-resize=256,128,64,48,32,16", stage / "sigil.ico")
+    shutil.copy2(SVG.with_suffix(".ico"), stage / "sigil.ico")
     win_cert = os.environ.get("SIGIL_WINDOWS_CERT_SHA1")
 
     def sign(path):
@@ -319,13 +318,7 @@ def macos(binary, tmp, out):
     docs(resources, out)
     executable.parent.mkdir(parents=True)
     shutil.copy2(binary, executable)
-    iconset = tmp / "SIGIL.iconset"
-    iconset.mkdir()
-    for size in (16, 32, 128, 256, 512):
-        for scale in (1, 2):
-            name = f"icon_{size}x{size}" + ("@2x" if scale == 2 else "") + ".png"
-            run("rsvg-convert", "-w", str(size * scale), "-o", iconset / name, SVG)
-    run("iconutil", "--convert", "icns", iconset, "-o", resources / "SIGIL.icns")
+    shutil.copy2(SVG.with_suffix(".icns"), resources / "SIGIL.icns")
     version = VERSION.split("-")[0]
     info = {
         "CFBundleName": PRODUCT, "CFBundleIdentifier": "io.github.arhaan-siddiquee.sigil",

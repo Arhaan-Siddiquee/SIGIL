@@ -24,3 +24,13 @@ cargo clippy -p editor-agent --all-targets -- -D warnings
 The tests exercised a real MCP subprocess listing tools and reading one temporary file, real stdin subprocesses and cancellation, 1,500 lines with a hidden panel, local HTTP stream fixtures for both formats, Unicode selection scoping, two-file proposal validation, disabled defaults, ignore rules, context limits, profile privacy and endpoint restrictions. The HTTP fixtures do not perform inference. No cloud account or model was contacted.
 
 Live Ollama, external model endpoints, Codex, Claude Code, ACP, OS keyring persistence and non-Linux behavior remain unverified. Prompt tasks operate through a panel. Inline ghost text, automatic tool chaining and persistent remote agent sessions are outside the current implementation.
+
+## Local inference through the desktop
+
+The separate dev.4 X11 test used llama.cpp b13368 and Qwen2.5-Coder-0.5B-Instruct Q4_K_M (GGUF SHA-256 `1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32`). Neither ships with SIGIL. Use a private Xvfb display with xdotool, ImageMagick, Tesseract with English data, Python 3 and curl. Supply your own trusted server binary and model.
+
+```sh
+xvfb-run -a -s '-screen 0 1400x900x24' bash validation/agent/x11-local.sh /absolute/llama-server /absolute/model.gguf target/release/sigil-editor
+```
+
+The server listens only on loopback in offline mode. The schema sets a response format with no paths or replacements included. The test checks a local context preview, requests edits to two temporary files and checks both originals before approval. It changes the second proposal in the editor, writes the changes, compares both files with the expected bytes and undoes the grouped write. It also checks that no conversation directory appeared. This test is specific to the supplied model, generation settings and desktop geometry.
