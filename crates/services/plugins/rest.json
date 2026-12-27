@@ -1,0 +1,10 @@
+{
+  "version":1,"title":"REST","capabilities":["curl"],
+  "fields":[
+    {"key":"url","label":"Request URL · http or https"},
+    {"key":"headers","label":"Headers · one per line","rows":2},
+    {"key":"body","label":"Request body","rows":4},
+    {"key":"variables","label":"Environment · NAME=value per line, use {{NAME}}","rows":2}
+  ],
+  "actions":["GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS"]
+}

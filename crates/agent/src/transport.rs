@@ -395,6 +395,7 @@ pub(crate) fn run(task: &Task, plan: &Plan) -> Result<String> {
     });
     send.send(input).map_err(|_| "Cannot write to agent")?;
     let mut stream = Stream::default();
+    let mut published = 0;
     let deadline = Instant::now() + Duration::from_secs(180);
     loop {
         if task.cancelled() {
@@ -405,14 +406,16 @@ pub(crate) fn run(task: &Task, plan: &Plan) -> Result<String> {
         }
         match rx.recv_timeout(Duration::from_millis(80)) {
             Ok(result) => {
-                let old = stream.answer.len();
                 stream.line(&result?, plan, dir.path())?;
                 for msg in stream.next.drain(..) {
                     send.try_send(encode(provider, msg))
                         .map_err(|_| "Agent input disconnected or busy")?;
                 }
-                if stream.answer.len() > old {
-                    task.send(Event::Text(stream.answer[old..].to_string()))?;
+                // The panel can be hidden for a whole turn. Preserve half the
+                // bounded event queue for the final text, status and outcome.
+                if stream.answer.len() > published && task.tx.len() < 32 {
+                    task.send(Event::Text(stream.answer[published..].to_string()))?;
+                    published = stream.answer.len();
                 }
                 if protocol && stream.finished {
                     break;
@@ -445,6 +448,9 @@ pub(crate) fn run(task: &Task, plan: &Plan) -> Result<String> {
     }
     if stream.answer.is_empty() {
         return Err("The provider returned no text.".into());
+    }
+    if stream.answer.len() > published {
+        task.send(Event::Text(stream.answer[published..].to_string()))?;
     }
     if !stream.usage.is_empty() {
         task.send(Event::Usage(stream.usage))?;

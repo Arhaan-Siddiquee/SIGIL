@@ -102,8 +102,12 @@ fn globs(patterns: &str) -> Result<GlobSet, String> {
     set.build().map_err(|e| e.to_string())
 }
 
-fn checked_path(root: &Path, path: &Path) -> Result<PathBuf, String> {
-    let joined = if path.is_absolute() {
+fn checked_path(original: &Path, root: &Path, path: &Path) -> Result<PathBuf, String> {
+    // Alias only the user-selected root (e.g. macOS /var -> /private/var).
+    // Symlink traversal below that boundary still fails the exact path check.
+    let joined = if let Ok(relative) = path.strip_prefix(original) {
+        root.join(relative)
+    } else if path.is_absolute() {
         path.to_path_buf()
     } else {
         root.join(path)
@@ -112,7 +116,11 @@ fn checked_path(root: &Path, path: &Path) -> Result<PathBuf, String> {
     let rel = resolved
         .strip_prefix(root)
         .map_err(|_| "Path leaves the workspace")?;
-    if resolved != joined || rel.components().any(|c| c.as_os_str() == ".git") {
+    if resolved != joined
+        || rel
+            .components()
+            .any(|c| c.as_os_str().eq_ignore_ascii_case(".git"))
+    {
         return Err("Refusing a linked, unnormalized or Git-internal path".into());
     }
     Ok(resolved)
@@ -245,6 +253,7 @@ pub fn scan(
 
 /// References are scalar ranges in the same normalized text as the editor.
 pub fn references(root: &Path, refs: Vec<(PathBuf, Range<usize>)>) -> Result<Vec<Source>, String> {
+    let original_root = root;
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     if refs.len() > HIT_LIMIT {
         return Err("Too many references".into());
@@ -252,7 +261,7 @@ pub fn references(root: &Path, refs: Vec<(PathBuf, Range<usize>)>) -> Result<Vec
     let mut groups = BTreeMap::<PathBuf, Vec<Range<usize>>>::new();
     for (path, r) in refs {
         groups
-            .entry(checked_path(&root, &path)?)
+            .entry(checked_path(original_root, &root, &path)?)
             .or_default()
             .push(r)
     }
@@ -283,6 +292,7 @@ pub fn proposals(
     root: &Path,
     edits: Vec<(PathBuf, String, String)>,
 ) -> Result<Vec<Source>, String> {
+    let original_root = root;
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     if edits.len() > FILE_COUNT {
         return Err("Too many proposed files".into());
@@ -291,7 +301,7 @@ pub fn proposals(
     let mut seen = std::collections::HashSet::new();
     let mut total = 0;
     for (path, expected, proposed) in edits {
-        let path = checked_path(&root, &path)?;
+        let path = checked_path(original_root, &root, &path)?;
         if !seen.insert(path.clone()) {
             return Err("Duplicate file proposal".into());
         }

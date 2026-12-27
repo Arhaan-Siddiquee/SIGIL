@@ -812,7 +812,7 @@ impl Picker {
         add("JDK", "java", &["-version"]);
         for (label, target) in [
             ("Modules", "projects"),
-            ("Sync model", "help"),
+            ("Configure build", "help"),
             ("Variants", "tasks"),
             ("Dependencies", "dependencies"),
             ("Clean", "clean"),
@@ -1160,4 +1160,130 @@ fn tempfile_name(target: &str) -> Result<&str> {
         .rsplit('/')
         .next()
         .ok_or_else(|| "Empty artifact path".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn nested_manifests_and_disabled_packs_do_not_execute() {
+        let root = tempfile::tempdir().unwrap();
+        let p = root.path();
+        for dir in ["web", "service", "phone/app/src/main", "ignored", ".sigil"] {
+            fs::create_dir_all(p.join(dir)).unwrap();
+        }
+        fs::write(p.join("web/package.json"),r#"{"scripts":{"preinstall":"touch executed","dev":"vite"},"packageManager":"pnpm@9.0.0"}"#).unwrap();
+        fs::write(p.join("service/Cargo.toml"), "[package]").unwrap();
+        fs::write(p.join("phone/settings.gradle.kts"), "").unwrap();
+        fs::write(p.join("phone/app/src/main/AndroidManifest.xml"), "").unwrap();
+        fs::write(p.join("ignored/pom.xml"), "").unwrap();
+        fs::write(p.join(".gitignore"), "ignored/\n").unwrap();
+        fs::write(
+            p.join(".sigil/tasks.toml"),
+            "disabled_packs = ['Web']\n[tasks.check]\ncommand='cargo'\nargs=['check']\n",
+        )
+        .unwrap();
+        let catalog = Catalog::scan(p, &Cancel::default()).unwrap();
+        assert!(catalog.defs.contains_key("check"));
+        assert!(catalog.disabled.contains("Web"));
+        assert!(
+            catalog
+                .modules
+                .iter()
+                .any(|m| m.kind == Android && m.root == p.join("phone"))
+        );
+        assert!(
+            catalog
+                .modules
+                .iter()
+                .any(|m| m.kind == Rust && m.root == p.join("service"))
+        );
+        assert!(!catalog.modules.iter().any(|m| m.kind == Maven));
+        let web = catalog.modules.iter().find(|m| m.kind == Web).unwrap();
+        assert_eq!(web.manager, "pnpm");
+        assert!(web.scripts.iter().any(|s| s == "dev"));
+        assert!(!p.join("web/executed").exists());
+    }
+    #[test]
+    fn mac_options_and_quoting() {
+        let root = Path::new(".");
+        let cmd = Step::new(root, "swift", &["build", "O'Brien; echo nope"]);
+        let mut plan = Plan::new("Build", vec![cmd]);
+        let mut mac = Mac {
+            host: "mac-profile".into(),
+            directory: "/Users/developer/work".into(),
+            artifact: "build/app.ipa".into(),
+        };
+        let selected = remote(&plan, root, &mac).unwrap();
+        assert!(
+            selected.steps[0]
+                .args
+                .contains(&"StrictHostKeyChecking=yes".into())
+        );
+        assert!(selected.steps[0].args.contains(&"ForwardAgent=no".into()));
+        assert!(
+            selected.steps[0]
+                .args
+                .last()
+                .unwrap()
+                .to_string_lossy()
+                .contains("'O'\\''Brien; echo nope'")
+        );
+        plan.name = "Preview sync".into();
+        let sync = remote(&plan, root, &mac).unwrap();
+        assert!(sync.steps[0].args.contains(&"--dry-run".into()));
+        assert!(sync.steps[0].args.contains(&"--exclude=.env*".into()));
+        assert!(!sync.steps[0].args.contains(&"--delete".into()));
+        plan.name = "Fetch artifact".into();
+        mac.artifact = "../escape".into();
+        assert!(remote(&plan, root, &mac).is_err());
+        mac.host = "-oProxyCommand=command".into();
+        assert!(remote(&plan, root, &mac).is_err());
+    }
+    #[test]
+    fn preview_only_starts_on_loopback() {
+        assert!(valid_url("http://localhost:5173/hello"));
+        assert!(valid_url("http://[::1]:8080"));
+        for invalid in [
+            "file:///tmp/private",
+            "http://localhost:1@example.org",
+            "http://example.org:80/",
+            "https://localhost:99999/",
+        ] {
+            assert!(!valid_url(invalid));
+        }
+    }
+    #[test]
+    fn cargo_runner_builds_real_package_offline() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        fs::create_dir(root.join("src")).unwrap();
+        fs::write(
+            root.join("Cargo.toml"),
+            "[package]\nname='sigil_task_fixture'\nversion='0.1.0'\nedition='2024'\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("src/main.rs"),
+            r#"fn main(){println!("task-completed");}"#,
+        )
+        .unwrap();
+        let catalog = Catalog::scan(root, &Cancel::default()).unwrap();
+        let module = catalog.modules.iter().find(|m| m.kind == Rust).unwrap();
+        let mut step = Picker::default()
+            .actions(module, &catalog)
+            .0
+            .into_iter()
+            .find(|p| p.name == "Run")
+            .unwrap()
+            .steps
+            .remove(0);
+        step.env.insert("CARGO_NET_OFFLINE".into(), "true".into());
+        step.env.insert(
+            "CARGO_TARGET_DIR".into(),
+            root.join("target").display().to_string(),
+        );
+        let out = step.capture(&Cancel::default()).unwrap();
+        assert_eq!(String::from_utf8(out).unwrap().trim(), "task-completed");
+    }
 }

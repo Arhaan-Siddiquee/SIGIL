@@ -15,6 +15,7 @@ pub const TOOLS: &[&str] = &[
     "Notebook",
     #[cfg(feature = "agents")]
     "Agents",
+    "Services",
     "Automation",
 ];
 pub const COMMANDS: &[(&str, &str)] = &[
@@ -70,6 +71,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Language", ""),
     ("Build", ""),
     ("Debug", ""),
+    ("Services", ""),
     ("Automation", ""),
     ("Close panel", ""),
     ("Pin tab", ""),
@@ -368,6 +370,7 @@ impl App {
                     #[cfg(feature = "agents")]
                     self.agents.suspend();
                     self.notebook.cancel();
+                    self.services.suspend();
                     self.cancel.store(true, Ordering::Release)
                 }
             }

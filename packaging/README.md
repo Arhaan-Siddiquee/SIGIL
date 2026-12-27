@@ -1,0 +1,11 @@
+# Native release builds
+
+Use Python 3.11+ and stable Rust from a host matching the target. Run `python3 packaging/release.py` from the workspace, or add `--built` only after a fresh locked release build. The staging directory is temporary. Outputs in `dist/` include packages, per-host checksums, Cargo notices and a CycloneDX 1.5 inventory. The inventory includes target-filtered Rust build inputs. It does not inventory host libraries or external SDKs.
+
+- Linux requires curl, dpkg-deb, objdump and desktop-file-utils. The first AppImage build downloads appimagetool 1.9.1 and the Type 2 runtime dated 20251108 from upstream and checks pinned SHA-256 values. RPM builds run when rpmbuild is available. Check the required glibc version with `dpkg-deb -f dist/*.deb Depends`. The AppImage also uses host glibc. Use `--appimage-extract-and-run` if FUSE is unavailable.
+- Windows uses Inno Setup 6 and ImageMagick 7. The per-user installer offers PATH and context menu integration without overwriting default file associations. Extract the portable ZIP to a writable directory and run Portable.cmd to store configuration alongside the program. For authorized signing, install signtool, provide a certificate in the Windows store and set SIGIL_WINDOWS_CERT_SHA1. SIGIL_TIMESTAMP_URL is optional.
+- macOS uses librsvg, iconutil, codesign and hdiutil. Default bundles are ad hoc signed and unnotarized. Set SIGIL_MAC_SIGN_IDENTITY for Developer ID signing. Only set SIGIL_MAC_NOTARY_PROFILE when authorized to upload the DMG through a configured notarytool keychain profile.
+
+The native workflow uploads short-lived build artifacts. Only the owner on main may request a prerelease. Use a manual dispatch with the exact version tag and the prerelease checkbox. For the approved initial v0.1.0-dev.1 build, CI also accepts the exact one-time release commit message specified in ci.yml. Only successful native jobs upload packages. A failed audit prevents publication. Existing releases are never overwritten. Verify GitHub runner availability, storage quotas and license notices before distributing.
+
+The checksums detect accidental corruption. They are not signed update manifests. No automatic update or rollback mechanism is implied.

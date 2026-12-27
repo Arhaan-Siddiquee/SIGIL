@@ -164,7 +164,7 @@ pub fn execute(
     if result.is_empty() {
         result.push_str("[exit 0]")
     }
-    Ok(result)
+    Ok(result.replace("\r\n", "\n"))
 }
 
 pub(super) fn safe_name(path: &Path) -> Result<(), String> {

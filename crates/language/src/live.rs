@@ -241,3 +241,113 @@ fn bsp_with_rustc() {
     assert!(root.join("libmain.rmeta").exists());
     stop(s);
 }
+
+#[test]
+#[ignore = "requires cc, rustc, lldb-dap, and a host permitting native debugging"]
+fn native_lldb() {
+    exercise_native(true)
+}
+#[test]
+#[ignore = "requires cc, rustc and lldb-dap"]
+fn native_compile_and_handshake() {
+    exercise_native(false)
+}
+fn exercise_native(debug: bool) {
+    for (name, compiler, source) in [
+        (
+            "main.c",
+            "cc",
+            "int main(void) {\n    int counter = 40;\n    counter += 2;\n    return counter - 42;\n}\n",
+        ),
+        (
+            "main.rs",
+            "rustc",
+            "fn main() {\n    let mut counter: i32 = 40;\n    counter += 2;\n    std::process::exit(counter - 42);\n}\n",
+        ),
+    ] {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let doc = create(root, name, source);
+        let binary = root.join(format!("demo{}", std::env::consts::EXE_SUFFIX));
+        assert!(
+            std::process::Command::new(compiler)
+                .current_dir(root)
+                .arg("-g")
+                .arg(name)
+                .arg("-o")
+                .arg(&binary)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let mut session = launch(options(root, Panel::Debug, doc.clone()));
+        if !debug {
+            assert!(session.view.ready);
+            assert!(
+                std::process::Command::new(&binary)
+                    .current_dir(root)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+            stop(session);
+            continue;
+        }
+        send(&session, &doc, "toggleBreakpoint", json!({"line":3}));
+        send(
+            &session,
+            &doc,
+            "launch",
+            json!({
+                "program":binary,"cwd":root,"disableASLR":false,
+                "initCommands":["settings set target.disable-aslr false"]
+            }),
+        );
+        wait(&mut session, "native breakpoint", |v| {
+            v.paused && !v.results.is_empty()
+        });
+        assert!(session.view.stack.iter().any(|r| {
+            r.jump
+                .as_ref()
+                .is_some_and(|(p, line, _)| *p == doc.path && *line == 2)
+        }));
+        assert!(
+            session
+                .view
+                .results
+                .iter()
+                .any(|r| r.label.contains("counter") && r.label.contains("40"))
+        );
+        let thread = session.view.thread.unwrap();
+        send(&session, &doc, "next", json!({"threadId":thread}));
+        wait(&mut session, "step over", |v| {
+            v.paused
+                && v.results
+                    .iter()
+                    .any(|r| r.label.contains("counter") && r.label.contains("42"))
+        });
+        send(&session, &doc, "continue", json!({"threadId":thread}));
+        wait(&mut session, "native exit", |v| {
+            v.messages.iter().any(|m| &**m == "Exit 0")
+        });
+        stop(session);
+    }
+}
+
+#[test]
+#[ignore = "requires vscode-html-language-server, vscode-css-language-server and vscode-json-language-server"]
+fn web_servers() {
+    symbol_and_edit("html", r#"<div id="sigil_demo">Text</div>"#);
+    symbol_and_edit("css", ".sigil_demo { color: red; }");
+    symbol_and_edit("json", r#"{"sigil_demo": 42}"#);
+}
+#[test]
+#[ignore = "requires yaml-language-server"]
+fn yaml_server() {
+    symbol_and_edit("yaml", "sigil_demo: 42\n");
+}
+#[test]
+#[ignore = "requires bash-language-server"]
+fn bash_server() {
+    symbol_and_edit("sh", "sigil_demo() { echo 42; }\n");
+}

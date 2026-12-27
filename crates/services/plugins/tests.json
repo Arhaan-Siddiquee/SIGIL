@@ -1,0 +1,9 @@
+{
+  "version":1,"title":"Tests","capabilities":["cargo","unittest","go"],
+  "fields":[
+    {"key":"driver","label":"Test runner","options":["Cargo","Python unittest","Go"]},
+    {"key":"directory","label":"Workspace subdirectory","initial":"."},
+    {"key":"test","label":"Exact test name"}
+  ],
+  "actions":["Discover","Run suite","Run individual"]
+}

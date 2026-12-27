@@ -54,6 +54,7 @@ struct App {
     #[cfg(feature = "agents")]
     agents: editor_agent::Agents,
     notebook: editor_notebook::Notebook,
+    services: editor_services::Services,
     worker: Worker,
     pending: usize,
     ready: bool,
@@ -98,6 +99,7 @@ impl App {
             #[cfg(feature = "agents")]
             agents: Default::default(),
             notebook: Default::default(),
+            services: Default::default(),
             worker: Worker::new(ctx),
             pending: 0,
             ready: false,

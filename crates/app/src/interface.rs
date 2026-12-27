@@ -275,40 +275,44 @@ impl App {
                         });
                     });
                 });
-            TopBottomPanel::bottom("dock")
-                .resizable(!self.bottom.is_empty())
-                .default_height(250.)
-                .height_range(if self.bottom.is_empty() {
-                    29.0..=29.0
-                } else {
-                    115.0..=ctx.content_rect().height() * 0.7
-                })
-                .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        ScrollArea::horizontal()
-                            .id_salt("dock_tabs")
-                            .auto_shrink([false, true])
-                            .show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    for &name in TOOLS {
-                                        if ui
-                                            .selectable_label(
-                                                self.bottom == name,
-                                                RichText::new(name).size(12.),
-                                            )
-                                            .clicked()
-                                        {
-                                            self.command(name, ctx)
-                                        }
+            TopBottomPanel::bottom(if self.bottom.is_empty() {
+                "dock_closed"
+            } else {
+                "dock"
+            })
+            .resizable(!self.bottom.is_empty())
+            .default_height(250.)
+            .height_range(if self.bottom.is_empty() {
+                29.0..=29.0
+            } else {
+                115.0..=ctx.content_rect().height() * 0.7
+            })
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ScrollArea::horizontal()
+                        .id_salt("dock_tabs")
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                for &name in TOOLS {
+                                    if ui
+                                        .selectable_label(
+                                            self.bottom == name,
+                                            RichText::new(name).size(12.),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.command(name, ctx)
                                     }
-                                });
+                                }
                             });
-                    });
-                    if !self.bottom.is_empty() {
-                        ui.separator();
-                        self.dock(ui, &root);
-                    }
+                        });
                 });
+                if !self.bottom.is_empty() {
+                    ui.separator();
+                    self.dock(ui, &root);
+                }
+            });
             if self.side {
                 SidePanel::left("sidebar")
                     .default_width(232.)
@@ -435,6 +439,11 @@ impl App {
                     .filter_map(|t| t.path.clone())
                     .collect::<Vec<_>>();
                 if let Some((path, line)) = self.search.show(ui, root, &dirty) {
+                    self.open(path, Some((line, 0)), false, false)
+                }
+            }
+            "Services" => {
+                if let Some((path, line)) = self.services.show(ui, root, self.trusted) {
                     self.open(path, Some((line, 0)), false, false)
                 }
             }
@@ -813,16 +822,21 @@ impl App {
                     }
                     ui.horizontal(|ui| {
                         ui.add_space(5. + indent as f32 * 13.);
-                        let glyph = if dir {
-                            if self.collapsed.contains(p) {
-                                "▸"
+                        let (icon, _) = ui.allocate_exact_size(vec2(10., 17.), Sense::hover());
+                        let m = icon.center();
+                        if dir {
+                            let offsets = if self.collapsed.contains(p) {
+                                [vec2(-2., -4.), vec2(2., 0.), vec2(-2., 4.)]
                             } else {
-                                "▾"
-                            }
+                                [vec2(-4., -2.), vec2(0., 2.), vec2(4., -2.)]
+                            };
+                            ui.painter().add(Shape::line(
+                                offsets.map(|v| m + v).to_vec(),
+                                Stroke::new(1.35_f32, c.accent),
+                            ));
                         } else {
-                            "·"
-                        };
-                        ui.label(RichText::new(glyph).color(if dir { c.accent } else { c.muted }));
+                            ui.painter().circle_filled(m, 1.6, c.muted);
+                        }
                         let row = ui
                             .add(
                                 Button::new(text)

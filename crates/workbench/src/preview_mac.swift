@@ -1,5 +1,13 @@
 import Cocoa
 import WebKit
+@MainActor
+class BrowserActions: NSObject {
+    let view: WKWebView
+    init(_ view: WKWebView) { self.view = view; super.init() }
+    @objc func refresh(_ sender: Any?) { view.reload() }
+    @objc func back(_ sender: Any?) { view.goBack() }
+    @objc func forward(_ sender: Any?) { view.goForward() }
+}
 let env = ProcessInfo.processInfo.environment
 guard let width = Double(env["SIGIL_PREVIEW_WIDTH"] ?? ""),
       let height = Double(env["SIGIL_PREVIEW_HEIGHT"] ?? ""),
@@ -21,10 +29,11 @@ let menu = NSMenu()
 let parent = NSMenuItem()
 menu.addItem(parent)
 let actions = NSMenu()
+let controller = BrowserActions(view)
 parent.submenu = actions
-actions.addItem(withTitle: "Reload", action: #selector(WKWebView.reload(_:)), keyEquivalent: "r").target = view
-actions.addItem(withTitle: "Back", action: #selector(WKWebView.goBack(_:)), keyEquivalent: "[").target = view
-actions.addItem(withTitle: "Forward", action: #selector(WKWebView.goForward(_:)), keyEquivalent: "]").target = view
+actions.addItem(withTitle: "Reload", action: #selector(BrowserActions.refresh(_:)), keyEquivalent: "r").target = controller
+actions.addItem(withTitle: "Back", action: #selector(BrowserActions.back(_:)), keyEquivalent: "[").target = controller
+actions.addItem(withTitle: "Forward", action: #selector(BrowserActions.forward(_:)), keyEquivalent: "]").target = controller
 actions.addItem(withTitle: "Quit preview", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 app.mainMenu = menu
 let observer = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in app.terminate(nil) }

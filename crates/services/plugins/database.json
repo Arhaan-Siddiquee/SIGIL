@@ -1,0 +1,13 @@
+{
+  "version":1,"title":"Database","capabilities":["sqlite","psql"],
+  "fields":[
+    {"key":"driver","label":"Driver","options":["SQLite","PostgreSQL"]},
+    {"key":"path","label":"Workspace database path","when":"SQLite"},
+    {"key":"host","label":"Host or socket directory","when":"PostgreSQL"},
+    {"key":"port","label":"Port","initial":"5432","when":"PostgreSQL"},
+    {"key":"user","label":"Role","when":"PostgreSQL"},
+    {"key":"database","label":"Database","when":"PostgreSQL"},
+    {"key":"sql","label":"SQL · single statement","rows":4}
+  ],
+  "actions":["Browse schema","Read query","Write transaction"]
+}

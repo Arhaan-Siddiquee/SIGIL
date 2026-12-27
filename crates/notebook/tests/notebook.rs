@@ -1,12 +1,6 @@
 use editor_buffer::{Buffer, Selection};
 use editor_notebook::{Document, Kind, Runtime, execute, write_new};
-use std::{
-    collections::BTreeMap,
-    fs,
-    path::PathBuf,
-    sync::{Arc, atomic::AtomicBool},
-    time::{Duration, Instant},
-};
+use std::{collections::BTreeMap, fs, path::PathBuf, sync::atomic::AtomicBool, time::Duration};
 use tempfile::tempdir;
 
 const ORG: &str = "#+TITLE: Lab 🧪\n* TODO Compute\n- [ ] trial\n|a|b|\n|---+---|\n|1|2|\n#+name: part\n#+begin_src python\nx = 42\n#+end_src\n** Child\n[[#part][Source]]\n#+begin_src python :tangle main.py :noweb yes\n<<part>>\nprint(x)\n#+end_src";
@@ -132,6 +126,7 @@ fn cycles_and_malformed_blocks_rejected() {
 #[cfg(unix)]
 #[test]
 fn real_shell_trust_exit_timeout_and_cancel() {
+    use std::{sync::Arc, time::Instant};
     let tmp = tempdir().unwrap();
     let r = Runtime::for_language("sh");
     let cancel = Arc::new(AtomicBool::new(false));

@@ -866,3 +866,51 @@ mod tests {
         );
     }
 }
+
+#[cfg(all(test, unix))]
+mod applications {
+    use super::*;
+    #[test]
+    #[ignore = "requires vi with Vim-compatible -u NONE and -i NONE"]
+    fn full_screen_vi_edits_and_exits() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("example.txt");
+        std::fs::write(&file, "initial\n").unwrap();
+        let ctx = egui::Context::default();
+        let mut term = Term::open(
+            &ctx,
+            root.path(),
+            ["vi", "-u", "NONE", "-i", "NONE", "example.txt"]
+                .map(String::from)
+                .to_vec(),
+        );
+        let deadline = std::time::Instant::now() + Duration::from_secs(8);
+        loop {
+            if term
+                .parser
+                .lock()
+                .unwrap()
+                .screen()
+                .contents()
+                .contains("initial")
+            {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "vi did not render the file"
+            );
+            thread::sleep(Duration::from_millis(40));
+        }
+        term.send(b"ggA-edited\x1b:wq\r".to_vec());
+        loop {
+            if let Some(done) = term.job.as_ref().unwrap().poll() {
+                done.unwrap();
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "vi did not exit");
+            thread::sleep(Duration::from_millis(40));
+        }
+        assert_eq!(std::fs::read_to_string(file).unwrap(), "initial-edited\n");
+    }
+}

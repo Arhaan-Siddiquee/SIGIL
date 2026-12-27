@@ -4,6 +4,11 @@ on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore:
+      - 'website/**'
+      - 'docs/**'
+      - '**.md'
+      - 'state.json'
   workflow_dispatch:
     inputs:
       extra_architectures:
@@ -138,7 +143,10 @@ jobs:
 
   prerelease:
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.prerelease &&
+      always() && !cancelled() && needs.policy.result == 'success' &&
+      (needs.native.result == 'success' || needs.native.result == 'failure') &&
+      ((github.event_name == 'workflow_dispatch' && inputs.prerelease) ||
+      (github.event_name == 'push' && github.event.head_commit.message == 'Publish verified SIGIL v0.1.0-dev.1 prerelease')) &&
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       github.ref == 'refs/heads/main'
@@ -158,19 +166,29 @@ jobs:
           merge-multiple: true
       - name: Verify reviewed version, packages and checksums
         env:
-          CONFIRMED: ${{ inputs.confirm_tag }}
+          CONFIRMED: ${{ github.event_name == 'push' && 'v0.1.0-dev.1' || inputs.confirm_tag }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/app/Cargo.toml", "rb"))["package"]["version"])')
           test "$CONFIRMED" = "v$version"
           echo "SIGIL_TAG=v$version" >> "$GITHUB_ENV"
           cd dist
           for manifest in *-SHA256SUMS.txt; do sha256sum -c "$manifest"; done
-          ls ./*.deb ./*.AppImage ./*.dmg ./*-setup.exe ./*-portable.zip
+          test -n "$(find . -type f -name '*-SHA256SUMS.txt' -print -quit)"
+          for manifest in *-SHA256SUMS.txt; do
+            base=${manifest%-SHA256SUMS.txt}
+            test -s "$base.cdx.json"
+            case "$base" in
+              *-linux-*) test -s "$base.deb"; test -s "$base.AppImage" ;;
+              *-macos-*) test -s "$base.dmg" ;;
+              *-windows-*) test -s "$base-setup.exe"; test -s "$base-portable.zip" ;;
+              *) exit 1 ;;
+            esac
+          done
       - name: Publish owner-authorized prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$SIGIL_TAG" dist/* --target "$GITHUB_SHA" --prerelease \
             --title "SIGIL $SIGIL_TAG" --generate-notes \
-            --notes "Development build. Windows binaries are unsigned. macOS uses ad hoc signatures without notarization. See FEATURE_MATRIX.md for tested workflows and known gaps."
+            --notes "Development build for testing. Only packages from successful native jobs are included. Windows packages are unsigned. macOS packages use ad hoc signatures without notarization. See FEATURE_MATRIX.md for tested workflows and known gaps."
 

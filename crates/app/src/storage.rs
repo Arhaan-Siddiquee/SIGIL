@@ -260,6 +260,7 @@ impl App {
         #[cfg(feature = "agents")]
         self.agents.suspend();
         self.notebook.cancel();
+        self.services.suspend();
         self.cancel.store(true, Ordering::Release);
         self.lang = Default::default();
         self.collapsed.clear();

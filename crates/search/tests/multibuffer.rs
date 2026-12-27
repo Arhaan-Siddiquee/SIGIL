@@ -157,3 +157,18 @@ fn structural_match_and_cancellation() {
     assert_eq!(result.hits, 1);
     assert!(scan(root, &opts, &AtomicBool::new(true), |_| true).is_err())
 }
+
+#[cfg(unix)]
+#[test]
+fn workspace_root_alias_does_not_grant_child_symlink_access() {
+    let tmp = tempdir().unwrap();
+    let actual = tmp.path().join("actual");
+    let alias = tmp.path().join("alias");
+    fs::create_dir(&actual).unwrap();
+    std::os::unix::fs::symlink(&actual, &alias).unwrap();
+    fs::write(actual.join("source"), "ok").unwrap();
+    std::os::unix::fs::symlink(actual.join("source"), actual.join("shadow")).unwrap();
+    let load = |name: &str| references(&alias, vec![(alias.join(name), 0..2)]);
+    assert!(load("source").is_ok());
+    assert!(load("shadow").is_err());
+}

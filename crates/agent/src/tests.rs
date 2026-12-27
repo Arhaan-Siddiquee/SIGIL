@@ -1,10 +1,12 @@
 use super::*;
 use serde_json::json;
+#[cfg(unix)]
+use std::time::Instant;
 use std::{
     fs,
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 fn sample(root: &Path) -> Job {
@@ -238,4 +240,56 @@ fn stdin_agent_and_cancellation() {
     stop.store(true, Ordering::Relaxed);
     assert!(wait.join().unwrap().is_err());
     assert!(begin.elapsed() < Duration::from_secs(4));
+}
+
+#[cfg(unix)]
+#[test]
+fn hidden_panel_never_stalls_chat() {
+    let mut job = sample(Path::new("."));
+    job.request.provider = Provider::Filter;
+    job.request.executable = "seq".into();
+    job.request.args = r#"["1","1500"]"#.into();
+    let plan = context::prepare(job).unwrap();
+    let (t, rx) = task();
+    let join = std::thread::spawn(move || transport::run(&t, &plan));
+    let until = Instant::now() + Duration::from_secs(5);
+    while !join.is_finished() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(join.is_finished());
+    let answer = join.join().unwrap().unwrap();
+    let parts = rx
+        .try_iter()
+        .filter_map(|e| {
+            if let Event::Text(v) = e {
+                Some(v)
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>();
+    assert!(parts.len() <= 33);
+    assert_eq!(parts.concat(), answer);
+}
+
+#[test]
+#[ignore = "requires the external @modelcontextprotocol/server-filesystem binary on PATH"]
+fn mcp_filesystem() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("allowed.txt");
+    fs::write(&file, "bounded MCP test").unwrap();
+    let mut job = sample(dir.path());
+    job.request = Request::new(Provider::Mcp);
+    job.request.executable = "mcp-server-filesystem".into();
+    job.request.args = json!([dir.path()]).to_string();
+    let mut plan = context::prepare(job).unwrap();
+    let (t, _rx) = task();
+    let list = transport::run(&t, &plan).unwrap();
+    assert!(list.contains("read_text_file"));
+    plan.request.mcp_method = "tools/call".into();
+    plan.payload =
+        json!({"method":"tools/call","params":{"name":"read_text_file","arguments":{"path":file}}})
+            .to_string();
+    let value = transport::run(&t, &plan).unwrap();
+    assert!(value.contains("bounded MCP test"));
 }

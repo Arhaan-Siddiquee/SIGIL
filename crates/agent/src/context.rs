@@ -15,7 +15,7 @@ use std::{
 
 const MAX_FILE: usize = 1_048_576;
 static SECRET: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)(-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|(?:password|api[_-]?key|private[_-]?key|authorization|access[_-]?token|client[_-]?secret)\s*["']?\s*[:=]\s*["']?[^\s"'<>]{5,}|(?:sk-|ghp_|github_pat_|xox[baprs]-|AKIA)[a-z0-9_-]{12,}|://[^\s/:]+:[^\s@]+@)"#).unwrap()
+    Regex::new(r#"(?i)(-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|(?:password|api[_-]?key|private[_-]?key|authorization|access[_-]?token|client[_-]?secret|bearer[_-]?token)\s*["']?\s*[:=]\s*["']?[^\s"'<>]{5,}|(?:sk-|ghp_|github_pat_|xox[baprs]-|AKIA|Bearer\s+)[a-z0-9_-]{12,}|://[^\s/:]+:[^\s@]+@)"#).unwrap()
 });
 pub(crate) fn private(s: &str) -> bool {
     SECRET.is_match(s)
