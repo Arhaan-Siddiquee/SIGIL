@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Getting started · SIGIL</title>
+<meta name="description" content="Install SIGIL, configure a workspace, learn keyboard shortcuts and run your first local extension.">
+<meta name="theme-color" content="#0b0e11"><link rel="icon" href="sigil.svg"><link rel="stylesheet" href="site.css"><script defer src="site.js"></script></head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<header><div class="wrap bar"><a class="brand" href="./"><img alt="" src="sigil.svg" width="36" height="36">SIGIL</a>
+<nav aria-label="Main"><a href="./#editor">Editor</a><a href="#keys">Shortcuts</a><a class="repo" href="https://github.com/Arhaan-Siddiquee/SIGIL">GitHub ↗</a><button class="theme" aria-label="Switch color scheme" title="Switch color scheme">◐</button><a class="navdl" href="./#download">Download ↓</a></nav></div></header>
+<main id="main" class="guide wrap">
+<div class="number">SIGIL &nbsp; / &nbsp; Documentation</div>
+<h1>Getting <em>started.</em></h1>
+<p>Use the development preview on a backed-up project. Editing works offline. Language servers, compilers and optional agents come from your own development environment.</p>
+<div class="links"><a href="#install">Install</a><a href="#keys">Keys</a><a href="#settings">Settings</a><a href="#tools">Tools</a><a href="#extensions">Extensions</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></div>
+<section id="install"><h2>Install SIGIL</h2>
+<p>Choose a published build on the <a class="inline" href="./#download">download page</a>. Match your CPU architecture and compare the file's SHA-256 with the published checksum. Each release lists its own packages and limits. The prerelease has no trusted publisher signature.</p>
+<h3>Windows</h3><p>In PowerShell use <code>Get-FileHash .\filename.exe</code> with your downloaded filename. Run the installer for a per-user installation. Optional setup tasks add Open With, a context menu and PATH access. Open SIGIL from Start. To keep settings beside the application, extract the whole portable ZIP to a writable folder and launch <code>Portable.cmd</code>. SmartScreen may warn about unsigned files.</p>
+<h3>macOS</h3><p>Use <code>shasum -a 256 filename.dmg</code>. Mount the image and drag SIGIL to Applications. The preview uses an ad hoc signature without notarization. If macOS blocks it, use a local source build or wait for a notarized release.</p>
+<h3>Linux</h3><p>Use <code>sha256sum filename</code>. On Ubuntu or Debian, run <code>sudo apt install ./filename.deb</code>. For an RPM, use <code>sudo dnf install ./filename.rpm</code>. Or run <code>chmod +x filename.AppImage</code> followed by <code>./filename.AppImage</code>. If FUSE is unavailable, add <code>--appimage-extract-and-run</code>. Start the installed program from Applications or with <code>sigil-editor .</code>. A modern graphics driver and a desktop display are required.</p>
+<h3>Build from source</h3><p>Install stable Rust and your platform's native development tools. See the <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL#run">system dependencies</a>.</p>
+<pre><code>git clone https://github.com/Arhaan-Siddiquee/SIGIL.git
+cd SIGIL
+cargo run --locked --release -p sigil-editor -- .</code></pre>
+<p>Drop in a file or folder. Keep unfamiliar workspaces in Restricted mode. Save with Ctrl+S. After a crash, choose Restore from File and inspect recovered text before saving.</p></section>
+<section id="keys"><h2>Keyboard reference</h2>
+<p>Use Command for ordinary Ctrl shortcuts on macOS. Press F1 for the in-app guide. Change bindings in Settings.</p>
+<table><thead><tr><th>Shortcut</th><th>Action</th></tr></thead><tbody>
+<tr><td>Ctrl+Shift+P</td><td>Command palette</td></tr><tr><td>Ctrl+O / Ctrl+K</td><td>Open a path or folder</td></tr><tr><td>Ctrl+P / Ctrl+G</td><td>Find a file or jump to a line</td></tr><tr><td>Ctrl+N / Ctrl+S</td><td>New file or save</td></tr>
+<tr><td>Ctrl+D</td><td>Select the next occurrence</td></tr><tr><td>Alt+click / drag</td><td>Add a cursor or select a rectangle</td></tr><tr><td>Ctrl+Shift+F</td><td>Search across files and edit excerpts</td></tr><tr><td>Ctrl+F2</td><td>Toggle a bookmark</td></tr><tr><td>Ctrl+\</td><td>Split the workspace</td></tr><tr><td>Ctrl+Backtick</td><td>Open the terminal panel</td></tr><tr><td>Ctrl+,</td><td>Open Settings</td></tr></tbody></table>
+<p>The status bar switches between Standard, Vim and Select. Both modal keymaps are subsets. Save a copy before experimenting with multi-file replacements.</p></section>
+<section id="settings"><h2>Local configuration</h2><p>Use <strong>Edit settings TOML</strong> to open <code>settings.toml</code> in the platform configuration directory under <code>sigil</code>. Set <code>SIGIL_HOME</code> to choose another directory. Start with these settings.</p>
+<pre><code>theme = "Graphite"
+accent = "#8bf4c4"
+size = 15.0
+line_height = 1.55
+tabs = 4
+wrap = false
+minimap = false
+mode = "Standard"
+large_mib = 128
+persistent_undo = false
+autosave = false
+
+[platform.windows]
+size = 16.0</code></pre>
+<p>Choose Graphite, Paper or Contrast. Font size accepts 9–48 and tab width accepts 1–16. A large file opens in a read-only paged view.</p></section>
+<section id="tools"><h2>Languages and tools</h2>
+<p>The native desktop uses Rust, wgpu, COSMIC Text, a Ropey text buffer and background Tree-sitter parsing. Syntax fixtures cover Rust, C, C++, Go, Python, Java, Kotlin, Swift, JavaScript, TypeScript, JSX, TSX, HTML, CSS, JSON, YAML, TOML, Markdown, Bash and SQL.</p>
+<p>To use completion, install the relevant language server. In a trusted folder, open Language, check the launcher and start a session. Debug adapters start separately. For a shell choose Terminal and then + Shell. Use Git → Refresh at a repository root. The Packs panel displays project tools and their arguments before running them.</p>
+<p>Set up <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/tree/main/crates/language">servers and adapters</a> or configure <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/tree/main/crates/workbench">tasks and mobile toolchains</a>. Android needs a JDK and SDK. Apple builds need a genuine Mac with Xcode. Mobile builds and remote Mac execution have not been verified.</p></section>
+<section id="extensions"><h2>Write a text transform</h2><p>Create a local folder with <code>extension.toml</code> and <code>module.wat</code>. This example replaces every space in a selection with an underscore.</p>
+<pre><code>api = 1
+name = "Underscores"
+description = "Replace spaces"
+capabilities = ["selection"]</code></pre>
+<pre><code>(module
+  (func (export "map_scalar") (param i32) (result i32)
+    (select (i32.const 95) (local.get 0)
+      (i32.eq (local.get 0) (i32.const 32)))))</code></pre>
+<p>Open Automation and load the directory. Select text and apply the transform. The host sends Unicode scalar values and rejects imports and invalid output. Trusted Lua runs with your local permissions. Review scripts first.</p>
+<a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/docs/EXTENSIONS.md">SDK and permissions ↗</a></section>
+<section id="privacy"><h2>Privacy and AI</h2><p>Ordinary editing needs no login or network. SIGIL has no first-party usage analytics or automatic crash uploads. Local settings, recovery and optional conversation files can contain private text. Protect the configuration directory.</p>
+<p>AI starts disabled. Choose an agent or endpoint and preview specific files or selections before sending. Ignore rules and sensitive-name checks can miss secrets. Inspect the full prompt. Review proposed changes before applying them. External tools, agents, Git remotes, web previews, REST requests, database clients and language servers have their own network behavior and permissions.</p>
+<p>This separate website loads static assets from Vercel and queries GitHub for public releases. Downloads come directly from GitHub. The website cannot see editor files.</p></section>
+<section id="faq"><h2>Questions</h2>
+<details><summary>Is this a stable IDE release?</summary><p>No. This is a development preview. See the <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/FEATURE_MATRIX.md">verification record</a> for individual workflows and missing features.</p></details>
+<details><summary>Do I need Rust to edit files?</summary><p>Published binaries run independently. Install Rust for Rust development or to compile SIGIL from source.</p></details>
+<details><summary>How do I update?</summary><p>Back up your files and configuration, close SIGIL and install a newer build from <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/releases">Releases</a>. Automated updates are unavailable.</p></details>
+<details><summary>Can I work without a model?</summary><p>Yes. Editing, local search, terminal and local Git workflows work independently of agents.</p></details></section>
+<section id="security"><h2>Security reports</h2><p>Use the repository's <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/security">Security tab</a> for a private report when available. Otherwise request a private contact from the maintainer without posting sensitive details. Include your platform and SIGIL version. Remove credentials, source and personal paths from logs.</p></section>
+</main>
+<footer class="wrap"><a class="brand" href="./"><img alt="" src="sigil.svg" width="28" height="28">SIGIL</a><a href="#privacy">Privacy</a><a href="#security">Security</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL">Source ↗</a></footer>
+</body></html>

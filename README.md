@@ -1,8 +1,10 @@
 # SIGIL
 
+[Official website](https://sigil-editor.vercel.app/) · [Downloads](https://sigil-editor.vercel.app/#download) · [Guide](https://sigil-editor.vercel.app/guide.html) · [Releases](https://github.com/Arhaan-Siddiquee/SIGIL/releases)
+
 SIGIL is an experimental native code editor for local development. Rust, wgpu, winit, egui and COSMIC Text power the desktop shell. The editor can open and save files offline. No account or model is required.
 
-**Development build.** Linux x86-64 is the current test host. See [the feature matrix](FEATURE_MATRIX.md) for incomplete workflows and [the test record](PROGRESS.md) for the limits of platform validation. Save backups before trying multi-file operations. The MIT license applies to SIGIL. Dependencies retain their own licenses.
+**Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.1/SIGIL-0.1.0-dev.1-windows-x86_64-setup.exe) · [All verified package downloads](https://sigil-editor.vercel.app/#download). Windows and Linux packages are unsigned. Check the published SHA-256 before installing. Windows Server 2025 and Ubuntu 24.04 received install and launch smoke checks. Detailed interactive tests ran on Debian 13 x64. See [the feature matrix](FEATURE_MATRIX.md) for incomplete workflows and [the test record](PROGRESS.md) for the limits of platform validation. Save backups before trying multi-file operations. The MIT license applies to SIGIL. Dependencies retain their own licenses.
 
 ## Run
 
@@ -33,3 +35,7 @@ python3 scripts/matrix.py --check
 ```
 
 External protocol tests require their matching programs. See crates/language/src/live.rs for prerequisites and selection. Ordinary tests use temporary files and local tools. See [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [measurements](BENCHMARKS.md) and [blockers](BLOCKERS.md).
+
+The desktop command is `sigil-editor [folder] [file ...]`. `--new-window` skips reopening the previous session. Use the signed-in user's OS permissions and choose a writable location for SIGIL_HOME. Windows portable users can launch Portable.cmd.
+
+See [keymaps](docs/KEYS.md), [extension SDK](docs/EXTENSIONS.md), [agents](crates/agent), [servers and debuggers](crates/language), [tasks and toolchains](crates/workbench), [service extensions](crates/services), [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [release notes](CHANGELOG.md). Each platform package includes third-party license notices and a CycloneDX inventory. Run `python3 packaging/release.py` with Python 3.11 or later and the platform tools in the native CI workflow to build locally.

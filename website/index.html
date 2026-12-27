@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://sigil-editor.vercel.app/"><title>SIGIL — Native code editor for local development</title>
+<meta name="description" content="A Rust desktop editor with a GPU-native interface, multi-file editing, language servers and a terminal. Open a folder and start coding offline.">
+<meta name="theme-color" content="#0b0e11"><meta property="og:type" content="website"><meta property="og:title" content="SIGIL · Native code editor"><meta property="og:description" content="One editor. Your toolchain."><meta property="og:image" content="https://sigil-editor.vercel.app/editor.webp"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="sigil.svg"><link rel="stylesheet" href="site.css"><script defer src="releases.js"></script><script defer src="site.js"></script></head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<header><div class="wrap bar"><a class="brand" href="./"><img alt="" src="sigil.svg" width="36" height="36">SIGIL</a>
+<nav aria-label="Main"><a href="#editor">Editor</a><a href="guide.html">Guide</a><a class="repo" href="https://github.com/Arhaan-Siddiquee/SIGIL">GitHub ↗</a><button class="theme" aria-label="Switch color scheme" title="Switch color scheme">◐</button><a class="navdl" href="#download">Download ↓</a></nav></div></header>
+<main id="main">
+<section class="wrap hero">
+<div class="heroText"><div class="kicker"><i></i> Native desktop editor &nbsp; / &nbsp; Rust</div>
+<h1>One editor.<br><em>Your toolchain.</em></h1>
+<p>Open a folder and start coding offline. Bring in a language server, debugger or terminal when the work calls for it.</p>
+<div class="actions"><a class="primary" href="#download" id="suggest">Get SIGIL <span>↓</span></a><a class="quiet" href="guide.html">Read the guide ↗</a></div>
+<small>v0.1.0-dev.1 preview &nbsp; · &nbsp; MIT license &nbsp; · &nbsp; No account</small></div>
+<div class="art" aria-hidden="true"><canvas id="field"></canvas><div class="axis">+<span>+</span></div><div class="axis bot">+<span>+</span></div></div>
+</section>
+<section class="wrap showcase" id="editor">
+<div class="previewHead"><div class="number">01 &nbsp; / &nbsp; Workspace</div><div class="tabs" aria-label="View editor screenshots"><button aria-pressed="true" data-shot="editor">Edit</button><button aria-pressed="false" data-shot="palette">Commands</button><button aria-pressed="false" data-shot="search">Search</button></div></div>
+<figure><img id="shot" fetchpriority="high" src="editor.webp" alt="SIGIL editing its Rust buffer implementation on Linux" width="1240" height="795">
+<figcaption><span id="caption" aria-live="polite">The Rust buffer implementation, open in SIGIL.</span><span>Linux &nbsp; / &nbsp; X11</span></figcaption></figure>
+</section>
+<section class="wrap band features" id="features">
+<div><div class="number">02 &nbsp; / &nbsp; Inside SIGIL</div><h2>Move through<br>the whole <em>project.</em></h2><p>Keep your files, settings and recovery data on your machine.</p><a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/FEATURE_MATRIX.md">Check implementation status ↗</a></div>
+<div class="rows">
+<details open><summary>Edit across files</summary><p>Search with literal text, regex or a supported Tree-sitter query. Open matching excerpts, change the source ranges in a shared view, review the diff and save as a group. Stale files stop the write.</p></details>
+<details><summary>Switch editing modes</summary><p>Use standard shortcuts, a Vim subset or selection-first commands. Switch modes in the status bar. Try Ctrl+D for repeated selections, or Alt-click for extra cursors.</p></details>
+<details><summary>Run tools on demand</summary><p>Launch a PTY shell, stage a hunk, run a build task or connect an installed language server. Project code needs your trust. The core editor works without those tools.</p></details>
+<details><summary>Extend the editor</summary><p>Apply a sandboxed WebAssembly transform or run trusted Lua. Built-in service extensions cover local database queries, HTTP requests and tests.</p><a class="inline" href="guide.html#extensions">Extension guide ↗</a></details>
+<details><summary>Choose an AI provider</summary><p>AI starts disabled. Configure an external agent or compatible endpoint, inspect the exact context and explicitly send it. Review proposed changes in the search panel.</p><a class="inline" href="guide.html#privacy">Privacy and network behavior ↗</a></details>
+</div></section>
+<section class="wrap band bench" id="performance"><div class="number">03 &nbsp; / &nbsp; Engineering notes</div>
+<h2>Measured on <em>Linux.</em></h2><div class="metrics" id="metrics"><div><strong>5.65 µs</strong>Median buffer insertion<br>1,000 edits · 1.18 MB text</div><div><strong>17.73 ms</strong>Workspace search<br>100 files · 7.35 MB</div><div><strong>3 GiB</strong>Sparse file test<br>Two page reads · streaming</div></div>
+<p id="method">One release run on an AMD EPYC 7763 VM running Debian 13. Timings exclude rendering. The Linux test host uses Mesa software Vulkan on X11. Physical GPU frame rates and battery life are unverified.</p>
+<a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/BENCHMARKS.md">Read the methodology ↗</a>
+</section>
+<section id="download"><div class="wrap band">
+<div class="number">04 &nbsp; / &nbsp; Distribution</div>
+<h2>Get <em>SIGIL.</em></h2>
+<p class="status" id="status" aria-live="polite">Development preview · Choose the package for your system.</p>
+<div class="tabs" id="systems" aria-label="Operating system"><button data-os="windows">Windows</button><button data-os="macos">macOS</button><button data-os="linux">Linux</button></div>
+<div id="assets" aria-live="polite"></div>
+<noscript><a href="https://github.com/Arhaan-Siddiquee/SIGIL/releases">Browse published builds on GitHub</a></noscript>
+<div class="links"><a href="https://github.com/Arhaan-Siddiquee/SIGIL/releases">All releases ↗</a><a href="guide.html#install">Installation guide ↗</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.1">Checksums and notices ↗</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/CHANGELOG.md">Changelog ↗</a></div></div></section>
+</main>
+<footer class="wrap"><a class="brand" href="./"><img alt="" src="sigil.svg" width="28" height="28">SIGIL</a><a href="guide.html#faq">FAQ</a><a href="guide.html#privacy">Privacy</a><a href="guide.html#security">Security</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL">Source ↗</a></footer>
+</body></html>

@@ -1,0 +1,26 @@
+# Security and privacy
+
+This is a development prerelease. Keep an independent backup of projects. For a suspected vulnerability use the [repository Security tab](https://github.com/Arhaan-Siddiquee/SIGIL/security) if private reporting is available. Otherwise contact the maintainer through the public profile to request a private channel. Do not post exploit details, credentials, private files, logs with personal paths or sensitive project names in public issues.
+
+## Data and network
+
+Ordinary local editing requires no account, server connection, online version check or subscription. There is no first-party telemetry, advertising, repository upload or automatic crash upload. The desktop stores settings, session paths, recovery text and optional persistent history in the OS configuration directory under sigil or SIGIL_HOME. Protect this directory like your source folders. Agent history is optional plaintext. HTTP agent credential storage uses OS facilities where available. Do not put secrets in command arguments, profiles or task files.
+
+Trust is an execution decision. Read project scripts before enabling it. External commands retain the user's operating system permissions. Disabling trust cannot retract data already sent, undo committed operations or reliably stop detached processes.
+
+Component | Possible network use
+---|---
+Git, shell, tasks, notebooks and Lua | Remotes, credential helpers, hooks, user commands, dependency resolution and arbitrary trusted scripts
+Language servers, build servers and debug adapters | Project configuration and tool-specific telemetry, dependency downloads or debugger traffic
+Web previews and SDKs | Dev servers, subresources, platform updates and package downloads
+Mac bridge | User-selected SSH host, incremental file sync and artifacts. Provision host keys and review excludes before sending
+Local WebAssembly transforms | No imports, no filesystem, network or process API
+Bundled services | Explicit HTTP(S) destinations, PostgreSQL and project test commands after review
+Agents | Selected endpoint or program after context preview and approval. External programs can access files and network independently. Secret filters are incomplete
+Website | Vercel static hosting, public GitHub release discovery and GitHub-hosted downloads
+
+## Verification boundary
+
+Compare each package against the published SHA-256 and inspect the corresponding software bill of materials. Checksums detect accidental changes but do not authenticate the publisher. Windows and Linux artifacts are unsigned. The macOS build path uses an ad hoc signature unless owner credentials are supplied. No automated updater is enabled. Manual upgrades require a verified download and backup.
+
+The Linux offline smoke test observes dynamically linked connect, sendto and sendmsg and permits local display transport. It does not cover direct syscalls or all third-party libraries. Untrusted native grammar isolation, comprehensive log redaction, package signing, reproducible builds and rollback remain open. See [the ledger](FEATURE_MATRIX.md).

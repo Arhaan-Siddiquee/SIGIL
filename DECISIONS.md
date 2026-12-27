@@ -1,5 +1,10 @@
 # Decisions
-- SIGIL is the owner-selected name. Keep visible names in the app branding module, packaging metadata and site. Configuration uses a stable directory plus SIGIL_HOME override.
-- Stable Rust, resolver 3. Pin resolved dependencies in the workspace lockfile. Isolate the comparison harness under validation.
-- Compare standalone GPUI and egui/winit on wgpu. Use a single runtime renderer. Shape editor text with COSMIC Text to support complex scripts. Measure on the actual display backend before reporting timing.
-- Shell commands require local approval. Trust is session-local and separate from merely opening a directory.
+
+- The owner selected SIGIL and MIT. Desktop constants live in app/src/brand.rs. Packaging and website metadata use the same name. SIGIL_HOME redirects local data.
+- Use stable Rust and Cargo resolver 3. Check in Cargo.lock. Standalone GPUI 0.3 compiled in the isolated validation harness. wgpu with eframe also demonstrated actual rendering, input and recovery on Linux and exposes AccessKit. Ship only the latter. No GPUI runtime or comparative performance claim.
+- Map private immutable files only. Linux attempts a copy-on-write clone for a safe read-only map. If unavailable, bounded reads avoid mappings that could fault on external truncation. Large file mode defaults to 128 MiB.
+- Use the portable-pty API for the transport and vt100 for emulation. They ran a real modal terminal application in the Linux test. Evaluate any replacement against the same tests before adoption.
+- Prefer configured tools using ordinary arguments, stdio and documented protocols. Toolchain and browser discovery must not run project code. Shell pipes and scripts are explicit trust boundaries. Native parser crashes and deliberately detached children remain risks.
+- Wasmi currently runs import-free core modules with fixed limits. Do not advertise general WASI, arbitrary UI plugins or a Lua sandbox. Data, HTTP and test forms use purpose-specific host drivers.
+- Ship unsigned development builds through GitHub Releases only after policy and per-target tests. Distribute the static site on the owner's Vercel Hobby project. No desktop login, usage analytics, central database or first-party inference service.
+- The initial services build failed Cargo audit on libsqlite3-sys 0.35.0. Upgrade rusqlite to 0.44.0 and libsqlite3-sys to 0.41.0. Register the SQLite progress and authorization hooks with checked results. The follow-up policy job passed.

@@ -1,2 +1,19 @@
-# SIGIL
-Native desktop application. The app owns the view and coordinates immutable snapshots. Buffer operates on character indices. Protocol positions convert at boundaries. The language service owns parsing and server state. Workbench owns terminals and explicitly launched tools. Local project discovery does not grant execution rights. The static website has no link into the runtime.
+# SIGIL architecture
+
+The Rust workspace uses stable Cargo and one desktop renderer. The static site under website is distributed independently. No web engine, compiler, AI inference runtime or language server is part of the editor shell.
+
+## Desktop
+
+- `crates/app` owns windows, document tabs, selection modes, the command registry, trust, settings, recovery and service panels. eframe delivers winit events to egui and paints with wgpu. COSMIC Text shapes source lines. The editor canvas caches rendered rows and paints the visible region. Menus are in-window egui controls.
+- `crates/buffer` stores Unicode text in Ropey snapshots. Edits, selections and branching history use character indices. Byte and UTF-16 positions are converted at boundaries. Snapshots carry revision and identity. The storage worker routes file operations and save receipts back to the matching document. Saving rejects stale content and unsafe links. A separate private snapshot or bounded streaming reader handles large files.
+- `crates/search` scans with ignore rules and regex or structural queries. Editable excerpts map into source buffers. Grouped writes check baselines, retain recovery information and try to restore earlier files on failure. Multi-file filesystem transactions cannot guarantee atomicity across a machine crash.
+- `crates/language` maintains an incremental Tree-sitter tree and communicates with user-installed LSP, DAP and BSP peers over framed stdio. Edits apply to a matching document revision. Multi-document server edits are refused. Third-party parsers run in process.
+- `crates/workbench` handles PTYs, VT screen state, Git, task dependencies, pack discovery, previews and remote Mac commands. Shells, Git hooks and project tools use the local account. Desktop web previews launch as separate platform-specific helpers on request.
+- `crates/notebook` parses ordinary source and result blocks, exports documents and invokes trusted runtimes. `crates/agent` accepts explicit context and returns validated proposals to the search editor. Both have their own cancellation and input checks.
+- `app/automation` hosts restricted core Wasm transforms and trusted Lua. `crates/services` hosts three bundled Wasm policy modules and separate Rust drivers for database, HTTP and test operations.
+
+## Runtime boundaries
+
+Queue-based workers signal the UI to repaint when results arrive. Stale jobs are rejected by revision checks where implemented. Trust starts off and is scoped to the running workspace. Tools require explicit activation. Review the [security notes](SECURITY.md) before granting trust. Limits are local to each subsystem. A global scheduler, comprehensive busy-thread profiling, full process isolation and hard native parser timeouts remain open.
+
+The desktop application and the public site share branding and documentation only. The site resolves release assets from the designated GitHub repository. SIGIL reads no website state.

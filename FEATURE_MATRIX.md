@@ -4,212 +4,212 @@ IDs use the phase number and criterion. P26 tracks the cross-cutting performance
 
 ID | Feature | Status | Module | Tests | Platform verification | Remaining work
 ---|---|---|---|---|---|---
-P00.01 | Foundation · Existing repository and service inspection | VERIFIED | Git and services | Inspected empty tree, repository list and hosting tier | Debian 13 | No designated remote
-P00.02 | Foundation · Stable Rust and Cargo workspace | PENDING | — | — | — | Implement and validate all listed criteria
-P00.03 | Foundation · GPUI and wgpu native probes | PENDING | — | — | — | Implement and validate all listed criteria
-P00.04 | Foundation · PTY, syntax, protocol and component probes | PENDING | — | — | — | Implement and validate all listed criteria
-P00.05 | Foundation · Dependency availability and license checks | PENDING | — | — | — | Implement and validate all listed criteria
-P00.06 | Foundation · Reproducible CI and developer commands | PENDING | — | — | — | Implement and validate all listed criteria
-P00.07 | Foundation · Feature ledger and machine checkpoints | PENDING | — | — | — | Implement and validate all listed criteria
-P01.01 | Native · Desktop window with GPU, event-driven frame scheduling and cleanup | PENDING | — | — | — | Implement and validate all listed criteria
-P01.02 | Native · Advanced shaping, glyph caching, fallback, Unicode, emoji, ligatures and bidi | PENDING | — | — | — | Implement and validate all listed criteria
-P01.03 | Native · High DPI, multi-monitor, resize | PENDING | — | — | — | Implement and validate all listed criteria
-P01.04 | Native · Native menus | PENDING | — | — | — | Implement and validate all listed criteria
-P01.05 | Native · Keyboard, clipboard, mouse, wheel and trackpad | PENDING | — | — | — | Implement and validate all listed criteria
-P01.06 | Native · Drag and drop | PENDING | — | — | — | Implement and validate all listed criteria
-P01.07 | Native · IME composition | PENDING | — | — | — | Implement and validate all listed criteria
-P01.08 | Native · Accessibility and screen readers | PENDING | — | — | — | Implement and validate all listed criteria
-P01.09 | Native · Graphics errors and software fallback | PENDING | — | — | — | Implement and validate all listed criteria
-P01.10 | Native · Windows, macOS and Linux behavior | PENDING | — | — | — | Implement and validate all listed criteria
-P02.01 | Text · Rope insert, delete, incremental UTF-8 snapshots and transactions | PENDING | — | — | — | Implement and validate all listed criteria
-P02.02 | Text · UTF-16, byte, character, line and grapheme indexing | PENDING | — | — | — | Implement and validate all listed criteria
-P02.03 | Text · Multiple selections and cursors, rectangular ranges and selection history | PENDING | — | — | — | Implement and validate all listed criteria
-P02.04 | Text · Indent, outdent, line and word commands, clipboard and tab width | PENDING | — | — | — | Implement and validate all listed criteria
-P02.05 | Text · Soft wrap | PENDING | — | — | — | Implement and validate all listed criteria
-P02.06 | Text · Encoding and line endings | PENDING | — | — | — | Implement and validate all listed criteria
-P02.07 | Text · External modifications, conflict resolution and atomic save | PENDING | — | — | — | Implement and validate all listed criteria
-P02.08 | Text · Autosave, crash recovery and unsaved restore | PENDING | — | — | — | Implement and validate all listed criteria
-P02.09 | Text · Branching undo, redo, visual tree and persistent history | PENDING | — | — | — | Implement and validate all listed criteria
-P02.10 | Text · Configurable 128 MiB threshold, read-only map or safe streaming after truncation | PENDING | — | — | — | Implement and validate all listed criteria
-P02.11 | Text · Paged viewport, lazy decoding, binary detection, bounded memory and syntax limits | PENDING | — | — | — | Implement and validate all listed criteria
-P02.12 | Text · Incremental indexing, large search and safe editable transition | PENDING | — | — | — | Implement and validate all listed criteria
-P02.13 | Text · Ordinary to multi-GiB tests | PENDING | — | — | — | Implement and validate all listed criteria
-P03.01 | Workspace · Multi-root, open folders and files, recent projects and session | PENDING | — | — | — | Implement and validate all listed criteria
-P03.02 | Workspace · Explorer create, rename, move, copy, safeguarded delete and reveal | PENDING | — | — | — | Implement and validate all listed criteria
-P03.03 | Workspace · Drag organization | PENDING | — | — | — | Implement and validate all listed criteria
-P03.04 | Workspace · Tabs, pinning and previews | PENDING | — | — | — | Implement and validate all listed criteria
-P03.05 | Workspace · Split, nested groups and multiple windows | PENDING | — | — | — | Implement and validate all listed criteria
-P03.06 | Workspace · Breadcrumbs, gutter, relative numbers, minimap and status | PENDING | — | — | — | Implement and validate all listed criteria
-P03.07 | Workspace · Palette, fuzzy files, symbols and go to line | PENDING | — | — | — | Implement and validate all listed criteria
-P03.08 | Workspace · Bookmarks, cursor history and navigation | PENDING | — | — | — | Implement and validate all listed criteria
-P03.09 | Workspace · Diagnostics, problems, output, configurable sidebars and resizable panels | PENDING | — | — | — | Implement and validate all listed criteria
-P03.10 | Workspace · Focus, Zen and fullscreen | PENDING | — | — | — | Implement and validate all listed criteria
-P03.11 | Workspace · Settings UI, shortcuts and themes | PENDING | — | — | — | Implement and validate all listed criteria
-P04.01 | Language · Incremental Tree-sitter parsing and highlighting | PENDING | — | — | — | Implement and validate all listed criteria
-P04.02 | Language · Injections, folds, brackets, pairs and indentation | PENDING | — | — | — | Implement and validate all listed criteria
-P04.03 | Language · Structural selection, outline, syntax navigation and comments | PENDING | — | — | — | Implement and validate all listed criteria
-P04.04 | Language · Grammar installation and error isolation | PENDING | — | — | — | Implement and validate all listed criteria
-P04.05 | Language · Asynchronous LSP discovery, install help, configuration, lifecycle, multiple servers and roots | PENDING | — | — | — | Implement and validate all listed criteria
-P04.06 | Language · Incremental sync, cancellation, progress and file events | PENDING | — | — | — | Implement and validate all listed criteria
-P04.07 | Language · Completion, snippets, hover and signatures | PENDING | — | — | — | Implement and validate all listed criteria
-P04.08 | Language · Definition, declaration, implementation, references and rename | PENDING | — | — | — | Implement and validate all listed criteria
-P04.09 | Language · Diagnostics, actions, formatting, inlays and semantic tokens | PENDING | — | — | — | Implement and validate all listed criteria
-P04.10 | Language · Workspace and document symbols, call and type hierarchy, workspace edits | PENDING | — | — | — | Implement and validate all listed criteria
-P04.11 | Language · Rust, C, C++, Go, Python and Java workflows | PENDING | — | — | — | Implement and validate all listed criteria
-P04.12 | Language · Kotlin, Swift, JS, TS, JSX and TSX workflows | PENDING | — | — | — | Implement and validate all listed criteria
-P04.13 | Language · HTML, CSS, JSON, YAML, TOML, Markdown, Bash and SQL workflows | PENDING | — | — | — | Implement and validate all listed criteria
-P04.14 | Language · Additional grammar and server configuration | PENDING | — | — | — | Implement and validate all listed criteria
-P05.01 | Search · Ignore-aware regex, literal, case, word, inclusion and exclusion | PENDING | — | — | — | Implement and validate all listed criteria
-P05.02 | Search · Streaming results, cancellation and history | PENDING | — | — | — | Implement and validate all listed criteria
-P05.03 | Search · Replace, replace all and previews | PENDING | — | — | — | Implement and validate all listed criteria
-P05.04 | Search · Structural search | PENDING | — | — | — | Implement and validate all listed criteria
-P05.05 | Search · Editable mapped multibuffer with overlapping excerpts and context | PENDING | — | — | — | Implement and validate all listed criteria
-P05.06 | Search · Reference and AI excerpts, simultaneous edits and navigation | PENDING | — | — | — | Implement and validate all listed criteria
-P05.07 | Search · Stale detection, grouped multi-file undo, failed-write rollback and recovery | PENDING | — | — | — | Implement and validate all listed criteria
-P06.01 | Modes · Runtime CUA, native shortcuts and configuration | PENDING | — | — | — | Implement and validate all listed criteria
-P06.02 | Modes · Vim normal, insert, visual, visual line, block, replace and operator pending | PENDING | — | — | — | Implement and validate all listed criteria
-P06.03 | Modes · Counts, motions, text objects, operators, marks, jumps and registers | PENDING | — | — | — | Implement and validate all listed criteria
-P06.04 | Modes · Macros, search, repeat, ex actions, mappings and leader | PENDING | — | — | — | Implement and validate all listed criteria
-P06.05 | Modes · Selection-first primary, expansion, rotation, splitting and regex | PENDING | — | — | — | Implement and validate all listed criteria
-P06.06 | Modes · Structural, filter, index and named registers and transformations | PENDING | — | — | — | Implement and validate all listed criteria
-P06.07 | Modes · Multi-cursor in all modes | PENDING | — | — | — | Implement and validate all listed criteria
-P06.08 | Modes · Trusted Unix and Windows pipes with cancellation, timeout, errors and grouped undo | PENDING | — | — | — | Implement and validate all listed criteria
-P06.09 | Modes · Executable mapping compatibility tests and documentation | PENDING | — | — | — | Implement and validate all listed criteria
-P07.01 | Terminal · Evaluate libghostty-vt, emulator and PTY layers | PENDING | — | — | — | Implement and validate all listed criteria
-P07.02 | Terminal · Unix PTY, ConPTY, Bash, Zsh, Fish, WSL, PowerShell and cmd profiles | PENDING | — | — | — | Implement and validate all listed criteria
-P07.03 | Terminal · Tabs, splits, cwd, task invocation and process termination | PENDING | — | — | — | Implement and validate all listed criteria
-P07.04 | Terminal · ANSI, true color, Unicode, alternate screen and cursor styles | PENDING | — | — | — | Implement and validate all listed criteria
-P07.05 | Terminal · Scrollback, search, selection, clipboard and resize | PENDING | — | — | — | Implement and validate all listed criteria
-P07.06 | Terminal · Mouse reporting, bracketed paste, links and shortcuts | PENDING | — | — | — | Implement and validate all listed criteria
-P07.07 | Terminal · Interactive full-screen programs and exit status | PENDING | — | — | — | Implement and validate all listed criteria
-P08.01 | Git · Detection, init, clone, status and diffs | PENDING | — | — | — | Implement and validate all listed criteria
-P08.02 | Git · Stage, unstage, commit, amend and branch operations | PENDING | — | — | — | Implement and validate all listed criteria
-P08.03 | Git · Remotes, credential helper, fetch, pull, push and tags | PENDING | — | — | — | Implement and validate all listed criteria
-P08.04 | Git · Stash, cherry-pick, merge, rebase and conflict resolution | PENDING | — | — | — | Implement and validate all listed criteria
-P08.05 | Git · History, blame, worktrees and submodules | PENDING | — | — | — | Implement and validate all listed criteria
-P08.06 | Git · Decorations, inline, side-by-side and three-way editor | PENDING | — | — | — | Implement and validate all listed criteria
-P08.07 | Git · Interactive status, keyboard, contextual actions, expandable changes and refresh | PENDING | — | — | — | Implement and validate all listed criteria
-P08.08 | Git · Hunk and selected-line staging, commit and rebase editors | PENDING | — | — | — | Implement and validate all listed criteria
-P08.09 | Git · Destructive safeguards | PENDING | — | — | — | Implement and validate all listed criteria
-P09.01 | Build · Workspace and user task profiles, environment, cwd and dependencies | PENDING | — | — | — | Implement and validate all listed criteria
-P09.02 | Build · Run, build, clean, test, background, cancel, status, output and diagnostics | PENDING | — | — | — | Implement and validate all listed criteria
-P09.03 | Build · BSP and dedicated adapters | PENDING | — | — | — | Implement and validate all listed criteria
-P09.04 | Build · Cargo, Gradle, Maven, Bazel, CMake, Ninja and Make | PENDING | — | — | — | Implement and validate all listed criteria
-P09.05 | Build · npm, pnpm, Yarn, Bun, Go, Python and SwiftPM | PENDING | — | — | — | Implement and validate all listed criteria
-P09.06 | Build · DAP launch, attach, configuration, restart, stop and sessions | PENDING | — | — | — | Implement and validate all listed criteria
-P09.07 | Build · Breakpoints, conditions, logpoints and exceptions | PENDING | — | — | — | Implement and validate all listed criteria
-P09.08 | Build · Stepping, continue, pause, call stacks, threads and variables | PENDING | — | — | — | Implement and validate all listed criteria
-P09.09 | Build · Watches, console and source mapping | PENDING | — | — | — | Implement and validate all listed criteria
-P09.10 | Build · Native, Rust, Python, JS, Java, Android and Swift adapter validation | PENDING | — | — | — | Implement and validate all listed criteria
-P10.01 | Extensions · Versioned sandbox SDK, WASI and WIT components | PENDING | — | — | — | Implement and validate all listed criteria
-P10.02 | Extensions · Manifest and capability enforcement for workspace, files, processes and network | PENDING | — | — | — | Implement and validate all listed criteria
-P10.03 | Extensions · Memory, CPU, cancellation, isolation and recovery | PENDING | — | — | — | Implement and validate all listed criteria
-P10.04 | Extensions · Install, remove, enable, disable, update, compatibility and diagnostics | PENDING | — | — | — | Implement and validate all listed criteria
-P10.05 | Extensions · Lifecycle, native panels, buttons, forms, lists, trees, tables, tabs and text | PENDING | — | — | — | Implement and validate all listed criteria
-P10.06 | Extensions · Icons, progress, notifications, decorations, menus and commands | PENDING | — | — | — | Implement and validate all listed criteria
-P10.07 | Extensions · SQLite and PostgreSQL schema, connections, queries, pages and writes | PENDING | — | — | — | Implement and validate all listed criteria
-P10.08 | Extensions · REST methods, headers, bodies, variables, responses and history | PENDING | — | — | — | Implement and validate all listed criteria
-P10.09 | Extensions · Test discovery, single and suite runs, results and failure navigation | PENDING | — | — | — | Implement and validate all listed criteria
-P10.10 | Extensions · Trusted Lua live reload, automation, keybindings, commands and hooks | PENDING | — | — | — | Implement and validate all listed criteria
-P10.11 | Extensions · Text transformations, events, workflows, themes and errors | PENDING | — | — | — | Implement and validate all listed criteria
-P11.01 | AI · Disabled-by-default providers, discovery and settings | PENDING | — | — | — | Implement and validate all listed criteria
-P11.02 | AI · ACP, MCP tools, resources and context | PENDING | — | — | — | Implement and validate all listed criteria
-P11.03 | AI · Claude Code, Codex CLI, terminal agents | PENDING | — | — | — | Implement and validate all listed criteria
-P11.04 | AI · Ollama, local and OpenAI-compatible endpoints | PENDING | — | — | — | Implement and validate all listed criteria
-P11.05 | AI · Streaming, sessions, opt-in history, limits and usage | PENDING | — | — | — | Implement and validate all listed criteria
-P11.06 | AI · Explicit file, selection and workspace context preview with ignore and secret exclusions | PENDING | — | — | — | Implement and validate all listed criteria
-P11.07 | AI · Inline prompts and completion, explain, refactor, errors and tests | PENDING | — | — | — | Implement and validate all listed criteria
-P11.08 | AI · Multi-file editable proposals, diff approval by hunk and file, rollback | PENDING | — | — | — | Implement and validate all listed criteria
-P11.09 | AI · Cancellation, tool approvals and OS credential storage | PENDING | — | — | — | Implement and validate all listed criteria
-P12.01 | Packs · Recognize JS/TS, Vite, Rust, Go, Python, Java, Gradle, Android, CMake, Bazel, SwiftPM and Xcode manifests without execution | PENDING | — | — | — | Implement and validate all listed criteria
-P12.02 | Packs · Manual and automatic configuration, multiple packs and nested module roots | PENDING | — | — | — | Implement and validate all listed criteria
-P12.03 | Packs · Discovery, guidance, versions, idle shutdown and resource accounting | PENDING | — | — | — | Implement and validate all listed criteria
-P13.01 | Web · HTML, CSS, JS, TS, React, Next, Vue, Svelte, Angular, Vite and Node | PENDING | — | — | — | Implement and validate all listed criteria
-P13.02 | Web · Dev server discovery, ports, start, stop, build and test | PENDING | — | — | — | Implement and validate all listed criteria
-P13.03 | Web · Activated-only WebView2, WKWebView or WebKitGTK helper and cleanup | PENDING | — | — | — | Implement and validate all listed criteria
-P13.04 | Web · Responsive preview, live reload, navigation, URL, refresh, devtools and console | PENDING | — | — | — | Implement and validate all listed criteria
-P13.05 | Web · External browser handoff | PENDING | — | — | — | Implement and validate all listed criteria
-P14.01 | Android · JDK 17 and compatible versions, SDK discovery, setup and package management | PENDING | — | — | — | Implement and validate all listed criteria
-P14.02 | Android · Command-line tools, sdkmanager, avdmanager, adb, build-tools and emulator | PENDING | — | — | — | Implement and validate all listed criteria
-P14.03 | Android · Templates, import, wrapper sync, module selection, dependencies and variants | PENDING | — | — | — | Implement and validate all listed criteria
-P14.04 | Android · Debug and release APK and AAB builds | PENDING | — | — | — | Implement and validate all listed criteria
-P14.05 | Android · Devices, AVD creation, launch and shutdown | PENDING | — | — | — | Implement and validate all listed criteria
-P14.06 | Android · Install, run, Logcat, diagnostics, language and debug | PENDING | — | — | — | Implement and validate all listed criteria
-P14.07 | Android · Unit and instrumentation tests, resources and manifest navigation | PENDING | — | — | — | Implement and validate all listed criteria
-P14.08 | Android · Local signing, explicit license approvals and physical or emulator evidence | PENDING | — | — | — | Implement and validate all listed criteria
-P15.01 | Apple · Swift, SwiftPM, SourceKit, xcodebuild, xcrun, simctl, lldb-dap and Tuist | PENDING | — | — | — | Implement and validate all listed criteria
-P15.02 | Apple · Project creation, import, scheme, target, configuration and dependencies | PENDING | — | — | — | Implement and validate all listed criteria
-P15.03 | Apple · Simulator lifecycle, build, run, test, debug, install, logs and archive | PENDING | — | — | — | Implement and validate all listed criteria
-P15.04 | Apple · Resources, diagnostics, Xcode, SwiftUI and signing handoff | PENDING | — | — | — | Implement and validate all listed criteria
-P15.05 | Apple · Multiple SSH Mac profiles, agent, strict host validation and tool discovery | PENDING | — | — | — | Implement and validate all listed criteria
-P15.06 | Apple · Encrypted incremental sync, ignore, path mapping and artifact retrieval | PENDING | — | — | — | Implement and validate all listed criteria
-P15.07 | Apple · Remote build, tests, simulator, logs, diagnostics and debug | PENDING | — | — | — | Implement and validate all listed criteria
-P15.08 | Apple · Recovery, cancellation, guidance and real Mac verification | PENDING | — | — | — | Implement and validate all listed criteria
-P16.01 | Backend · Rust, Go, Python and Java toolchains, initialization and dependencies | PENDING | — | — | — | Implement and validate all listed criteria
-P16.02 | Backend · C, C++, Node, TypeScript and shell development | PENDING | — | — | — | Implement and validate all listed criteria
-P16.03 | Backend · Virtual environments, build, run, test, debug and profiles | PENDING | — | — | — | Implement and validate all listed criteria
-P16.04 | Backend · Format, lint, docs, env, services and diagnostic navigation | PENDING | — | — | — | Implement and validate all listed criteria
-P17.01 | Notebooks · Plain text hierarchy, folding, lists, checkboxes, links, tables, metadata and TODO | PENDING | — | — | — | Implement and validate all listed criteria
-P17.02 | Notebooks · Named blocks, syntax, references and tangling | PENDING | — | — | — | Implement and validate all listed criteria
-P17.03 | Notebooks · Trusted single and selected execution, environments and cancellation | PENDING | — | — | — | Implement and validate all listed criteria
-P17.04 | Notebooks · Inline persistent results, Markdown and HTML exports | PENDING | — | — | — | Implement and validate all listed criteria
-P18.01 | Ownership · TOML global, workspace, per-language and platform overrides | PENDING | — | — | — | Implement and validate all listed criteria
-P18.02 | Ownership · Keybindings, themes, font, line height, ligatures, cursor, indent, formatting and autosave | PENDING | — | — | — | Implement and validate all listed criteria
-P18.03 | Ownership · Terminal profiles, servers, extensions, AI and packs | PENDING | — | — | — | Implement and validate all listed criteria
-P18.04 | Ownership · Performance, reduced motion and accessibility | PENDING | — | — | — | Implement and validate all listed criteria
-P18.05 | Ownership · Import, export, validation, reload, reset and portable mode | PENDING | — | — | — | Implement and validate all listed criteria
-P18.06 | Ownership · Graphical settings, direct editing and comment preservation | PENDING | — | — | — | Implement and validate all listed criteria
-P19.01 | Design · Original logo, icons, typography, keyboard hierarchy and spacing | PENDING | — | — | — | Implement and validate all listed criteria
-P19.02 | Design · Dark, light, contrast and configurable accents | PENDING | — | — | — | Implement and validate all listed criteria
-P19.03 | Design · Context menus, tooltips, notifications, loading, empty and error states | PENDING | — | — | — | Implement and validate all listed criteria
-P19.04 | Design · Onboarding, welcome, workspace switcher, shortcuts and help | PENDING | — | — | — | Implement and validate all listed criteria
-P19.05 | Design · Accessible focus, reduced motion, multiple DPI, sizes and resolutions | PENDING | — | — | — | Implement and validate all listed criteria
-P20.01 | Security · Workspace trust, permissions, credentials and configuration validation | PENDING | — | — | — | Implement and validate all listed criteria
-P20.02 | Security · Paths, symlinks, safe writes and crash recovery | PENDING | — | — | — | Implement and validate all listed criteria
-P20.03 | Security · Process supervision, argument handling and extension isolation | PENDING | — | — | — | Implement and validate all listed criteria
-P20.04 | Security · Dependency and license audits | PENDING | — | — | — | Implement and validate all listed criteria
-P20.05 | Security · Local logs, redaction and retention | PENDING | — | — | — | Implement and validate all listed criteria
-P20.06 | Security · Integrity, secure packages and transparent updates | PENDING | — | — | — | Implement and validate all listed criteria
-P20.07 | Security · Zero first-party telemetry, account-free offline use and controlled network inspection | PENDING | — | — | — | Implement and validate all listed criteria
-P20.08 | Security · External network behavior documentation | PENDING | — | — | — | Implement and validate all listed criteria
-P21.01 | Testing · Unit, property, differential, Unicode, undo and multi-cursor | PENDING | — | — | — | Implement and validate all listed criteria
-P21.02 | Testing · Multibuffer, configuration, filesystem failure and crash recovery | PENDING | — | — | — | Implement and validate all listed criteria
-P21.03 | Testing · Protocol, real LSP and DAP, Git, terminal and extension fixtures | PENDING | — | — | — | Implement and validate all listed criteria
-P21.04 | Testing · UI, accessibility and cross-platform smoke | PENDING | — | — | — | Implement and validate all listed criteria
-P21.05 | Testing · Performance, large files, leaks, child cleanup, offline, long stability and regression | PENDING | — | — | — | Implement and validate all listed criteria
-P21.06 | Testing · Rust repo, TS refactor, Python and native debug | PENDING | — | — | — | Implement and validate all listed criteria
-P21.07 | Testing · Dozens of files, Git stage/commit and terminal applications | PENDING | — | — | — | Implement and validate all listed criteria
-P21.08 | Testing · Sandbox extension, script reload and AI multi-file review | PENDING | — | — | — | Implement and validate all listed criteria
-P21.09 | Testing · Web preview, Android device, Mac and remote Mac | PENDING | — | — | — | Implement and validate all listed criteria
-P21.10 | Testing · Crash restore, multi-GiB and offline | PENDING | — | — | — | Implement and validate all listed criteria
-P21.11 | Testing · fmt, clippy, tests, release, audits and integration gates | PENDING | — | — | — | Implement and validate all listed criteria
-P22.01 | Packaging · Windows 10/11 x64 and ARM64, installer and portable ZIP | PENDING | — | — | — | Implement and validate all listed criteria
-P22.02 | Packaging · Start menu, PATH, Open With, associations, context menu and uninstall | PENDING | — | — | — | Implement and validate all listed criteria
-P22.03 | Packaging · Intel and Apple Silicon bundle, DMG, signing and notarization | PENDING | — | — | — | Implement and validate all listed criteria
-P22.04 | Packaging · Linux x64 and ARM64 AppImage, DEB, RPM, desktop entry and icon | PENDING | — | — | — | Implement and validate all listed criteria
-P22.05 | Packaging · Wayland and X11 tests | PENDING | — | — | — | Implement and validate all listed criteria
-P22.06 | Packaging · Versions, notes, checksums and SBOM | PENDING | — | — | — | Implement and validate all listed criteria
-P22.07 | Packaging · Opt-in checks, verified update manifests, rollback and failure recovery | PENDING | — | — | — | Implement and validate all listed criteria
-P22.08 | Packaging · Native runner install and uninstall validation | PENDING | — | — | — | Implement and validate all listed criteria
-P23.01 | Repository · README, development, build, tests, architecture, contribution, security and changelog | PENDING | — | — | — | Implement and validate all listed criteria
-P23.02 | Repository · Extension SDK, compatibility, notices and owner license | PENDING | — | — | — | Implement and validate all listed criteria
-P23.03 | Repository · Windows, Linux and macOS CI, cache, gates and security | PENDING | — | — | — | Implement and validate all listed criteria
-P23.04 | Repository · Packaging and gated version releases | PENDING | — | — | — | Implement and validate all listed criteria
-P23.05 | Repository · Verified buildable main, milestones, remote permissions and authorized release upload | PENDING | — | — | — | Implement and validate all listed criteria
-P24.01 | Site · Isolated static, responsive branded animated site and interactive demonstration | PENDING | — | — | — | Implement and validate all listed criteria
-P24.02 | Site · Authentic screenshot, features, benchmarks, architecture, languages and platforms | PENDING | — | — | — | Implement and validate all listed criteria
-P24.03 | Site · Extensions, AI, privacy, documentation, shortcuts and config | PENDING | — | — | — | Implement and validate all listed criteria
-P24.04 | Site · Installation, release history, changelog, FAQ, security and GitHub | PENDING | — | — | — | Implement and validate all listed criteria
-P24.05 | Site · Light/dark, reduced motion, accessible navigation, SEO and social | PENDING | — | — | — | Implement and validate all listed criteria
-P24.06 | Site · OS detection, platform selection, latest stable, real links and checksums | PENDING | — | — | — | Implement and validate all listed criteria
-P24.07 | Site · Authorized free deployment and live URL and download checks | PENDING | — | — | — | Implement and validate all listed criteria
-P25.01 | Audit · Repository-wide feature, integration, control and crash audit | PENDING | — | — | — | Implement and validate all listed criteria
-P25.02 | Audit · Resource, dependency, performance, accessibility and platform audit | PENDING | — | — | — | Implement and validate all listed criteria
-P25.03 | Audit · Documentation, installer, update and privacy audit | PENDING | — | — | — | Implement and validate all listed criteria
-P25.04 | Audit · Fixes and retest against all acceptance criteria | PENDING | — | — | — | Implement and validate all listed criteria
-P26.01 | Performance · 120 Hz and 8.33 ms, adaptive refresh, input-to-render and frame percentiles | PENDING | — | — | — | Implement and validate all listed criteria
-P26.02 | Performance · Idle CPU, no redraw loop, startup cold under 1s and warm under 500ms | PENDING | — | — | — | Implement and validate all listed criteria
-P26.03 | Performance · Process under 150 MB, aim 100 MB, GPU, children and total workspace | PENDING | — | — | — | Implement and validate all listed criteria
-P26.04 | Performance · No eager server, browser, AI, mobile or unnecessary workers | PENDING | — | — | — | Implement and validate all listed criteria
-P26.05 | Performance · Bounded queues, memory, large files, search, LSP, extension and battery metrics | PENDING | — | — | — | Implement and validate all listed criteria
-P26.06 | Performance · Repeatable hardware, OS, datasets, methodology and regression tracking | PENDING | — | — | — | Implement and validate all listed criteria
+P00.01 | Foundation · Existing repository and service inspection | VERIFIED | Cargo, validation, CI | Git tree, remote permission and Vercel project checks | GitHub + Vercel | —
+P00.02 | Foundation · Stable Rust and Cargo workspace | VERIFIED | Cargo, validation, CI | Rust 1.101.0 build, tests and Clippy | Debian 13 x64 | —
+P00.03 | Foundation · GPUI and wgpu native probes | IN_PROGRESS | Cargo, validation, CI | validation/gpui and ui-smoke | Debian 13 x64 | GPUI harness checked. Only wgpu received a display test
+P00.04 | Foundation · PTY, syntax, protocol and component probes | IN_PROGRESS | Cargo, validation, CI | PTY, grammar, RPC and Wasmi tests | Debian 13 x64 | Verify WASI components separately from core Wasm
+P00.05 | Foundation · Dependency availability and license checks | IN_PROGRESS | Cargo, validation, CI | Package notices, lock and policy job | Debian 13 x64 | Complete transitive license and maintenance review
+P00.06 | Foundation · Reproducible CI and developer commands | IN_PROGRESS | Cargo, validation, CI | Native CI and scripts | Windows x64, Linux x64 | Finish Mac job and broaden runner coverage
+P00.07 | Foundation · Feature ledger and machine checkpoints | VERIFIED | Cargo, validation, CI | scripts/matrix.py --check | Debian 13 x64 | —
+P01.01 | Native · Desktop window with GPU, event-driven frame scheduling and cleanup | IN_PROGRESS | app/main, canvas, interface | ui-smoke + renderer log | Linux X11 | Verify native GPU, adaptive refresh and resource teardown
+P01.02 | Native · Advanced shaping, glyph caching, fallback, Unicode, emoji, ligatures and bidi | IN_PROGRESS | app/main, canvas, interface | Unicode buffer tests and COSMIC rendering | Linux X11 | Test complex input caret alignment, emoji fallback and visual RTL selection
+P01.03 | Native · High DPI, multi-monitor, resize | IN_PROGRESS | app/main, canvas, interface | Single-display smoke | Linux X11 | Exercise cross-monitor scale changes
+P01.04 | Native · Native menus | PENDING | app/main, canvas, interface | — | — | Implement system menu integration. Current menus use egui
+P01.05 | Native · Keyboard, clipboard, mouse, wheel and trackpad | IN_PROGRESS | app/main, canvas, interface | Keyboard and click automation | Linux X11 | Exercise OS clipboard, pointer capture and touchpads
+P01.06 | Native · Drag and drop | IMPLEMENTED | app/main, canvas, interface | winit event handling, manual check due | Linux X11 | Validate file and folder drops
+P01.07 | Native · IME composition | IN_PROGRESS | app/main, canvas, interface | Implementation review | Linux X11 | Composition handling needs real IME tests
+P01.08 | Native · Accessibility and screen readers | IN_PROGRESS | app/main, canvas, interface | AccessKit enabled | Linux X11 | Extend AccessKit for custom text surface and test readers
+P01.09 | Native · Graphics errors and software fallback | IN_PROGRESS | app/main, canvas, interface | Mesa software Vulkan | Linux X11 | Validate driver failures and surface error presentation
+P01.10 | Native · Windows, macOS and Linux behavior | IN_PROGRESS | app/main, canvas, interface | Window smoke on two runners | Windows Server 2025, Ubuntu 24.04 | Verify Apple GUI and consumer OS behavior
+P02.01 | Text · Rope insert, delete, incremental UTF-8 snapshots and transactions | VERIFIED | buffer, app/storage, keys | generated_differential_edits, transactions | Debian 13 x64 | —
+P02.02 | Text · UTF-16, byte, character, line and grapheme indexing | VERIFIED | buffer, app/storage, keys | every_unicode_boundary_across_chunks, surrogate tests | Debian 13 x64 | —
+P02.03 | Text · Multiple selections and cursors, rectangular ranges and selection history | IN_PROGRESS | buffer, app/storage, keys | multicursor_merge_rectangle_and_transactions | Debian 13 x64 | Validate selection history navigation through edits
+P02.04 | Text · Indent, outdent, line and word commands, clipboard and tab width | IN_PROGRESS | buffer, app/storage, keys | lines_words_and_graphemes, app keys | Debian 13 x64 | Broaden command and clipboard assertions
+P02.05 | Text · Soft wrap | IMPLEMENTED | buffer, app/storage, keys | visual review due | Debian 13 x64 | Test wrapping, tabs and bidi hit testing
+P02.06 | Text · Encoding and line endings | IMPLEMENTED | buffer, app/storage, keys | encoding_and_pagination_round_trip | Debian 13 x64 | Extend legacy encoding coverage
+P02.07 | Text · External modifications, conflict resolution and atomic save | IMPLEMENTED | buffer, app/storage, keys | async_save_conflicts_and_atomicity, link rejection | Debian 13 x64 | Exercise conflict UI and platform rename failures
+P02.08 | Text · Autosave, crash recovery and unsaved restore | IN_PROGRESS | buffer, app/storage, keys | ui-smoke forced crash and restore | Linux X11 | Expand autosave race and multi-window recovery tests
+P02.09 | Text · Branching undo, redo, visual tree and persistent history | IMPLEMENTED | buffer, app/storage, keys | durable_branches_and_corruption_detection | Debian 13 x64 | Test persistence from visual history
+P02.10 | Text · Configurable 128 MiB threshold, read-only map or safe streaming after truncation | VERIFIED | buffer, app/storage, keys | binary_map_and_truncation, sparse file | Debian 13 x64 | —
+P02.11 | Text · Paged viewport, lazy decoding, binary detection, bounded memory and syntax limits | IMPLEMENTED | buffer, app/storage, keys | binary and paging tests | Debian 13 x64 | Profile long sessions and partial Unicode page boundaries
+P02.12 | Text · Incremental indexing, large search and safe editable transition | IMPLEMENTED | buffer, app/storage, keys | sparse_multigigabyte_and_search_boundary | Debian 13 x64 | Verify desktop control paths
+P02.13 | Text · Ordinary to multi-GiB tests | VERIFIED | buffer, app/storage, keys | Differential, sparse 3 GiB + 9 and measure | Debian 13 x64 | —
+P03.01 | Workspace · Multi-root, open folders and files, recent projects and session | IMPLEMENTED | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Test multi-root restoration and duplicates
+P03.02 | Workspace · Explorer create, rename, move, copy, safeguarded delete and reveal | IMPLEMENTED | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Exercise moves, copy conflicts and delete safeguards
+P03.03 | Workspace · Drag organization | IN_PROGRESS | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Verify drag destinations and stale folders
+P03.04 | Workspace · Tabs, pinning and previews | IMPLEMENTED | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Test interaction and persistence
+P03.05 | Workspace · Split, nested groups and multiple windows | IN_PROGRESS | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Two-way splits and separate windows exist. Implement nested groups
+P03.06 | Workspace · Breadcrumbs, gutter, relative numbers, minimap and status | IMPLEMENTED | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Inspect compact layout and minimap alignment
+P03.07 | Workspace · Palette, fuzzy files, symbols and go to line | IMPLEMENTED | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Test fuzzy and symbol navigation
+P03.08 | Workspace · Bookmarks, cursor history and navigation | IN_PROGRESS | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Broaden navigation history support
+P03.09 | Workspace · Diagnostics, problems, output, configurable sidebars and resizable panels | IN_PROGRESS | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Consolidate workspace diagnostics and configurable panels
+P03.10 | Workspace · Focus, Zen and fullscreen | IN_PROGRESS | app/interface, commands, storage | Source review, UI smoke covers open, save and palette only | Linux X11 | Complete distinct focus and Zen controls
+P03.11 | Workspace · Settings UI, shortcuts and themes | IMPLEMENTED | app/interface, commands, storage | config validation, bindings | Linux X11 | Verify rebinding and theme round trips
+P04.01 | Language · Incremental Tree-sitter parsing and highlighting | VERIFIED | language/syntax, lsp, session | incremental_matches_fresh_and_multiline_chars, grammar_fixtures | Debian 13 x64 | —
+P04.02 | Language · Injections, folds, brackets, pairs and indentation | IN_PROGRESS | language/syntax, lsp, session | Grammar fixtures and live stdio sessions | Debian 13 x64 | Extend injection rules and syntax-aware commands
+P04.03 | Language · Structural selection, outline, syntax navigation and comments | IN_PROGRESS | language/syntax, lsp, session | Grammar fixtures and live stdio sessions | Debian 13 x64 | Expand structural and comment fixtures
+P04.04 | Language · Grammar installation and error isolation | PENDING | language/syntax, lsp, session | — | — | No runtime grammar installer or native crash isolation
+P04.05 | Language · Asynchronous LSP discovery, install help, configuration, lifecycle, multiple servers and roots | IN_PROGRESS | language/syntax, lsp, session | Grammar fixtures and live stdio sessions | Debian 13 x64 | Verify concurrent servers and per-root overrides
+P04.06 | Language · Incremental sync, cancellation, progress and file events | IN_PROGRESS | language/syntax, lsp, session | Grammar fixtures and live stdio sessions | Debian 13 x64 | Add full file notifications and progress tests
+P04.07 | Language · Completion, snippets, hover and signatures | IN_PROGRESS | language/syntax, lsp, session | Grammar fixtures and live stdio sessions | Debian 13 x64 | Complete snippet tab stops and signature UI
+P04.08 | Language · Definition, declaration, implementation, references and rename | IN_PROGRESS | language/syntax, lsp, session | TypeScript rename preview | Debian 13 x64 | Multi-document rename remains unavailable
+P04.09 | Language · Diagnostics, actions, formatting, inlays and semantic tokens | IN_PROGRESS | language/syntax, lsp, session | Grammar fixtures and live stdio sessions | Debian 13 x64 | Expand semantic rendering, action and formatting tests
+P04.10 | Language · Workspace and document symbols, call and type hierarchy, workspace edits | IN_PROGRESS | language/syntax, lsp, session | reject_partial_workspace_edit | Debian 13 x64 | Multi-document workspace edits rejected
+P04.11 | Language · Rust, C, C++, Go, Python and Java workflows | IN_PROGRESS | language/syntax, lsp, session | rust-analyzer, clangd, Pyright | Debian 13 x64 | Complete Go and Java server workflows
+P04.12 | Language · Kotlin, Swift, JS, TS, JSX and TSX workflows | IN_PROGRESS | language/syntax, lsp, session | TypeScript server includes JS, JSX and TSX | Debian 13 x64 | Complete Kotlin and Swift server workflows
+P04.13 | Language · HTML, CSS, JSON, YAML, TOML, Markdown, Bash and SQL workflows | IN_PROGRESS | language/syntax, lsp, session | Live HTML, CSS, JSON, YAML and Bash | Debian 13 x64 | Add TOML, Markdown and SQL server tests
+P04.14 | Language · Additional grammar and server configuration | IN_PROGRESS | language/syntax, lsp, session | Grammar fixtures and live stdio sessions | Debian 13 x64 | External servers configurable. Add isolated grammar loading
+P05.01 | Search · Ignore-aware regex, literal, case, word, inclusion and exclusion | IMPLEMENTED | search, app/interface | search tests | Debian 13 x64 | Extend ignore and glob edge cases
+P05.02 | Search · Streaming results, cancellation and history | IMPLEMENTED | search, app/interface | cancellation and search UI | Debian 13 x64 | Exercise history persistence
+P05.03 | Search · Replace, replace all and previews | IMPLEMENTED | search, app/interface | regex_replace_across_forty_files_and_undo | Debian 13 x64 | Review single and multi-file preview behavior
+P05.04 | Search · Structural search | VERIFIED | search, app/interface | structural_match_and_cancellation | Debian 13 x64 | —
+P05.05 | Search · Editable mapped multibuffer with overlapping excerpts and context | IMPLEMENTED | search, app/interface | text_edit_writes_directly_through_mapping and overlapping ranges | Debian 13 x64 | Verify context expansion on very long lines
+P05.06 | Search · Reference and AI excerpts, simultaneous edits and navigation | IN_PROGRESS | search, app/interface | proposal and source mapping tests | Debian 13 x64 | Connect references and complete per-hunk acceptance
+P05.07 | Search · Stale detection, grouped multi-file undo, failed-write rollback and recovery | VERIFIED | search, app/interface | stale_detection_overlap_and_recovery and partial_write_rolls_back_prior_files | Debian 13 x64 | —
+P06.01 | Modes · Runtime CUA, native shortcuts and configuration | IMPLEMENTED | app/keys, commands, automation | keys, bindings tests | Debian 13 x64 | Verify platform-specific shortcuts
+P06.02 | Modes · Vim normal, insert, visual, visual line, block, replace and operator pending | IN_PROGRESS | app/keys, commands, automation | keys, bindings tests | Debian 13 x64 | Complete visual block parity and transitions
+P06.03 | Modes · Counts, motions, text objects, operators, marks, jumps and registers | IN_PROGRESS | app/keys, commands, automation | keys, bindings tests | Debian 13 x64 | Expand text objects and jump list
+P06.04 | Modes · Macros, search, repeat, ex actions, mappings and leader | IN_PROGRESS | app/keys, commands, automation | keys, bindings tests | Debian 13 x64 | Test nested mappings, macro edge cases and Ex subset
+P06.05 | Modes · Selection-first primary, expansion, rotation, splitting and regex | IN_PROGRESS | app/keys, commands, automation | keys, bindings tests | Debian 13 x64 | Complete regex split and structural operations
+P06.06 | Modes · Structural, filter, index and named registers and transformations | IN_PROGRESS | app/keys, commands, automation | keys, bindings tests | Debian 13 x64 | Extend register and filter semantics
+P06.07 | Modes · Multi-cursor in all modes | IN_PROGRESS | app/keys, commands, automation | keys::tests::multi | Debian 13 x64 | Expand modal cursor compatibility tests
+P06.08 | Modes · Trusted Unix and Windows pipes with cancellation, timeout, errors and grouped undo | IN_PROGRESS | app/keys, commands, automation | process timeout, cancellation and shell tests | Debian 13 x64 | Verify Windows shell and per-selection diagnostics
+P06.09 | Modes · Executable mapping compatibility tests and documentation | IN_PROGRESS | app/keys, commands, automation | keys::tests, docs/KEYS.md | Debian 13 x64 | Increase command corpus and compatibility notes
+P07.01 | Terminal · Evaluate libghostty-vt, emulator and PTY layers | IN_PROGRESS | workbench/terminal | PTY and screen tests | Debian 13 x64 | Review libghostty release interface. vt100 and portable-pty are separate
+P07.02 | Terminal · Unix PTY, ConPTY, Bash, Zsh, Fish, WSL, PowerShell and cmd profiles | IN_PROGRESS | workbench/terminal | PTY and screen tests | Debian 13 x64 | Validate shell profiles across Unix and Windows
+P07.03 | Terminal · Tabs, splits, cwd, task invocation and process termination | IMPLEMENTED | workbench/terminal | PTY and screen tests | Debian 13 x64 | Test splits, task routing and descendant cleanup
+P07.04 | Terminal · ANSI, true color, Unicode, alternate screen and cursor styles | IN_PROGRESS | workbench/terminal | PTY and screen tests | Debian 13 x64 | Expand cursor style and unicode compatibility
+P07.05 | Terminal · Scrollback, search, selection, clipboard and resize | IMPLEMENTED | workbench/terminal | PTY and screen tests | Debian 13 x64 | Exercise clipboard, selection and long scrollback
+P07.06 | Terminal · Mouse reporting, bracketed paste, links and shortcuts | IN_PROGRESS | workbench/terminal | PTY and screen tests | Debian 13 x64 | Extend VT keyboard and mouse coverage
+P07.07 | Terminal · Interactive full-screen programs and exit status | VERIFIED | workbench/terminal | full_screen_vi_edits_and_exits under a real PTY | Debian 13 x64 | —
+P08.01 | Git · Detection, init, clone, status and diffs | IMPLEMENTED | workbench/git | Git repository fixtures | Debian 13 x64 | Validate remote clone workflows
+P08.02 | Git · Stage, unstage, commit, amend and branch operations | IMPLEMENTED | workbench/git | interactive_staging_and_commit | Debian 13 x64 | Expand branch and amend tests
+P08.03 | Git · Remotes, credential helper, fetch, pull, push and tags | IN_PROGRESS | workbench/git | No external repo mutation in tests | Debian 13 x64 | Test authenticated helper use and remote errors
+P08.04 | Git · Stash, cherry-pick, merge, rebase and conflict resolution | IN_PROGRESS | workbench/git | rewrites_only_reviewed_clean_history | Debian 13 x64 | Finish conflict editing and rebase corner cases
+P08.05 | Git · History, blame, worktrees and submodules | IMPLEMENTED | workbench/git | Git repository fixtures | Debian 13 x64 | Verify history, worktrees and submodule UI
+P08.06 | Git · Decorations, inline, side-by-side and three-way editor | IN_PROGRESS | workbench/git | Git repository fixtures | Debian 13 x64 | Add complete inline decorations and visual three-way merge editing
+P08.07 | Git · Interactive status, keyboard, contextual actions, expandable changes and refresh | IMPLEMENTED | workbench/git | Git repository fixtures | Debian 13 x64 | Exercise keyboard workflows and live refresh
+P08.08 | Git · Hunk and selected-line staging, commit and rebase editors | IMPLEMENTED | workbench/git | interactive staging and rebase tests | Debian 13 x64 | Test complex partial patches and rebase ordering
+P08.09 | Git · Destructive safeguards | IN_PROGRESS | workbench/git | Unclean history and stale patch guards | Debian 13 x64 | Broaden destructive-operation fault tests
+P09.01 | Build · Workspace and user task profiles, environment, cwd and dependencies | IMPLEMENTED | workbench/tasks, packs, language/dap, bsp | dependency_order_cycle_and_cwd | Debian 13 x64 | Test merged profiles and environments
+P09.02 | Build · Run, build, clean, test, background, cancel, status, output and diagnostics | IMPLEMENTED | workbench/tasks, packs, language/dap, bsp | pipeline cancel, diagnostic and URL tests | Debian 13 x64 | Verify background job lifecycle
+P09.03 | Build · BSP and dedicated adapters | IN_PROGRESS | workbench/tasks, packs, language/dap, bsp | BSP peer fixture invokes rustc | Debian 13 x64 | Test a third-party BSP server
+P09.04 | Build · Cargo, Gradle, Maven, Bazel, CMake, Ninja and Make | IN_PROGRESS | workbench/tasks, packs, language/dap, bsp | cargo_runner_builds_real_package_offline | Debian 13 x64 | Test remaining toolchains
+P09.05 | Build · npm, pnpm, Yarn, Bun, Go, Python and SwiftPM | IN_PROGRESS | workbench/tasks, packs, language/dap, bsp | Python runtime only | Debian 13 x64 | Test package managers, Go and SwiftPM
+P09.06 | Build · DAP launch, attach, configuration, restart, stop and sessions | IN_PROGRESS | workbench/tasks, packs, language/dap, bsp | debugpy launch | Debian 13 x64 | Exercise attach, restart and concurrent sessions
+P09.07 | Build · Breakpoints, conditions, logpoints and exceptions | IN_PROGRESS | workbench/tasks, packs, language/dap, bsp | debugpy breakpoint | Debian 13 x64 | Validate logpoints, conditions and exception policies
+P09.08 | Build · Stepping, continue, pause, call stacks, threads and variables | IN_PROGRESS | workbench/tasks, packs, language/dap, bsp | debugpy step, stack, variables and continue | Debian 13 x64 | Add step-out, thread and pause cases
+P09.09 | Build · Watches, console and source mapping | IN_PROGRESS | workbench/tasks, packs, language/dap, bsp | debugpy watch and evaluation | Debian 13 x64 | Broaden source maps
+P09.10 | Build · Native, Rust, Python, JS, Java, Android and Swift adapter validation | IN_PROGRESS | workbench/tasks, packs, language/dap, bsp | debugpy breakpoint, LLDB handshake, local C and Rust executions | Linux x64 | Native breakpoint blocked locally. Exercise remaining adapters
+P10.01 | Extensions · Versioned sandbox SDK, WASI and WIT components | IN_PROGRESS | app/automation, services, extensions | Wasmi, Lua and services fixtures | Debian 13 x64 | Core Wasm API v1. Add WIT and WASI components
+P10.02 | Extensions · Manifest and capability enforcement for workspace, files, processes and network | IN_PROGRESS | app/automation, services, extensions | Wasmi, Lua and services fixtures | Debian 13 x64 | Only selection permission for local guests. Bundled services have distinct grants
+P10.03 | Extensions · Memory, CPU, cancellation, isolation and recovery | IMPLEMENTED | app/automation, services, extensions | fuel, import, scalar and approval checks | Debian 13 x64 | Extend hostile module and cancellation tests
+P10.04 | Extensions · Install, remove, enable, disable, update, compatibility and diagnostics | IN_PROGRESS | app/automation, services, extensions | Wasmi, Lua and services fixtures | Debian 13 x64 | Session load and unload work. Add persistent lifecycle and updates
+P10.05 | Extensions · Lifecycle, native panels, buttons, forms, lists, trees, tables, tabs and text | IN_PROGRESS | app/automation, services, extensions | Wasmi, Lua and services fixtures | Debian 13 x64 | Extend native service forms to public UI SDK
+P10.06 | Extensions · Icons, progress, notifications, decorations, menus and commands | PENDING | app/automation, services, extensions | — | — | Public extension decoration and command API
+P10.07 | Extensions · SQLite and PostgreSQL schema, connections, queries, pages and writes | IMPLEMENTED | app/automation, services, extensions | SQLite and isolated local PostgreSQL tests | Debian 13 x64 | Verify remote TLS profiles and write recovery
+P10.08 | Extensions · REST methods, headers, bodies, variables, responses and history | IMPLEMENTED | app/automation, services, extensions | loopback HTTP request and variables | Debian 13 x64 | Test remote endpoints and longer history
+P10.09 | Extensions · Test discovery, single and suite runs, results and failure navigation | IN_PROGRESS | app/automation, services, extensions | Python individual and suite workflow | Debian 13 x64 | Expand tool coverage
+P10.10 | Extensions · Trusted Lua live reload, automation, keybindings, commands and hooks | IN_PROGRESS | app/automation, services, extensions | reload_lua | Debian 13 x64 | Add hooks, subscriptions, keybindings and auto reload
+P10.11 | Extensions · Text transformations, events, workflows, themes and errors | IN_PROGRESS | app/automation, services, extensions | transforms and reload tests | Debian 13 x64 | Add script-driven workflows and themes
+P11.01 | AI · Disabled-by-default providers, discovery and settings | IMPLEMENTED | agent and search | disabled default and profile tests | Debian 13 x64 | Verify discovery on end-user systems
+P11.02 | AI · ACP, MCP tools, resources and context | IN_PROGRESS | agent and search | MCP filesystem test and transport fixtures | Debian 13 x64 | Real ACP agent and additional MCP servers needed
+P11.03 | AI · Claude Code, Codex CLI, terminal agents | IN_PROGRESS | agent and search | stdin peer and cancellation only | Debian 13 x64 | Exercise installed agent binaries
+P11.04 | AI · Ollama, local and OpenAI-compatible endpoints | IN_PROGRESS | agent and search | loopback chat protocols only | Debian 13 x64 | Test model inference
+P11.05 | AI · Streaming, sessions, opt-in history, limits and usage | IMPLEMENTED | agent and search | stream and profile fixtures | Debian 13 x64 | Check real usage metadata
+P11.06 | AI · Explicit file, selection and workspace context preview with ignore and secret exclusions | IMPLEMENTED | agent and search | file guards, context limits and previews | Debian 13 x64 | Expand ignore and secret tests
+P11.07 | AI · Inline prompts and completion, explain, refactor, errors and tests | IN_PROGRESS | agent and search | Local agent fixtures. No external prompts | Debian 13 x64 | Add direct inline completion and editor actions
+P11.08 | AI · Multi-file editable proposals, diff approval by hunk and file, rollback | IN_PROGRESS | agent and search | two-file proposal validation and grouped undo | Debian 13 x64 | Complete individual file and hunk approvals
+P11.09 | AI · Cancellation, tool approvals and OS credential storage | IN_PROGRESS | agent and search | consent and process tests | Debian 13 x64 | Test real credential stores and remote cancellation
+P12.01 | Packs · Recognize JS/TS, Vite, Rust, Go, Python, Java, Gradle, Android, CMake, Bazel, SwiftPM and Xcode manifests without execution | IMPLEMENTED | workbench/packs | nested_manifests_and_disabled_packs_do_not_execute | Debian 13 x64 | Test complete manifest matrix
+P12.02 | Packs · Manual and automatic configuration, multiple packs and nested module roots | IN_PROGRESS | workbench/packs | Manifest fixtures and source review | Debian 13 x64 | Extend activation per module and workspace
+P12.03 | Packs · Discovery, guidance, versions, idle shutdown and resource accounting | IN_PROGRESS | workbench/packs | Manifest fixtures and source review | Debian 13 x64 | Complete resource accounting and idle shutdown
+P13.01 | Web · HTML, CSS, JS, TS, React, Next, Vue, Svelte, Angular, Vite and Node | IN_PROGRESS | workbench/packs, preview | URL tests and local WebKitGTK run | Debian 13 x64 | Exercise each framework and package manager
+P13.02 | Web · Dev server discovery, ports, start, stop, build and test | IN_PROGRESS | workbench/packs, preview | URL tests and local WebKitGTK run | Debian 13 x64 | Extend server discovery and live project tests
+P13.03 | Web · Activated-only WebView2, WKWebView or WebKitGTK helper and cleanup | IN_PROGRESS | workbench/packs, preview | URL tests and local WebKitGTK run | Debian 13 x64 | Verify WKWebView and WebView2 helpers
+P13.04 | Web · Responsive preview, live reload, navigation, URL, refresh, devtools and console | IN_PROGRESS | workbench/packs, preview | URL tests and local WebKitGTK run | Debian 13 x64 | Validate HMR, devtools and console workflows
+P13.05 | Web · External browser handoff | IMPLEMENTED | workbench/packs, preview | URL tests and local WebKitGTK run | Debian 13 x64 | Check external browser handoff on each platform
+P14.01 | Android · JDK 17 and compatible versions, SDK discovery, setup and package management | IN_PROGRESS | workbench/packs Android | Command construction only | No SDK or device | Add JDK selection and SDK installation workflows
+P14.02 | Android · Command-line tools, sdkmanager, avdmanager, adb, build-tools and emulator | IN_PROGRESS | workbench/packs Android | Command construction only | No SDK or device | Validate actual SDK tools and build-tool versions
+P14.03 | Android · Templates, import, wrapper sync, module selection, dependencies and variants | IN_PROGRESS | workbench/packs Android | Command construction only | No SDK or device | Implement templates, sync model and module import
+P14.04 | Android · Debug and release APK and AAB builds | BLOCKED | workbench/packs Android | Command construction only | No SDK or device | Need Android SDK and build fixture
+P14.05 | Android · Devices, AVD creation, launch and shutdown | BLOCKED | workbench/packs Android | Command construction only | No SDK or device | Need a device or emulator with virtualization
+P14.06 | Android · Install, run, Logcat, diagnostics, language and debug | IN_PROGRESS | workbench/packs Android | Command construction only | No SDK or device | Verify install, launch, log and adapter integration
+P14.07 | Android · Unit and instrumentation tests, resources and manifest navigation | IN_PROGRESS | workbench/packs Android | Command construction only | No SDK or device | Add resource navigation and live tests
+P14.08 | Android · Local signing, explicit license approvals and physical or emulator evidence | BLOCKED | workbench/packs Android | Command construction only | No SDK or device | Owner-managed signing and SDK licenses, device evidence needed
+P15.01 | Apple · Swift, SwiftPM, SourceKit, xcodebuild, xcrun, simctl, lldb-dap and Tuist | IN_PROGRESS | workbench/packs, language | Code paths only unless noted | No Apple workflow run | Validate toolchain and Tuist integration on macOS
+P15.02 | Apple · Project creation, import, scheme, target, configuration and dependencies | IN_PROGRESS | workbench/packs, language | Code paths only unless noted | No Apple workflow run | Complete Apple project setup and targets
+P15.03 | Apple · Simulator lifecycle, build, run, test, debug, install, logs and archive | BLOCKED | workbench/packs, language | Code paths only unless noted | No Apple workflow run | Verify with Xcode, simulator and provisioning
+P15.04 | Apple · Resources, diagnostics, Xcode, SwiftUI and signing handoff | IN_PROGRESS | workbench/packs, language | Code paths only unless noted | No Apple workflow run | Complete resource and signing handoff
+P15.05 | Apple · Multiple SSH Mac profiles, agent, strict host validation and tool discovery | IMPLEMENTED | workbench/packs, language | mac_options_and_quoting | Linux only | Exercise genuine Mac profiles
+P15.06 | Apple · Encrypted incremental sync, ignore, path mapping and artifact retrieval | IN_PROGRESS | workbench/packs, language | quoting and path review | Linux only | Verify transfers and add source maps
+P15.07 | Apple · Remote build, tests, simulator, logs, diagnostics and debug | IN_PROGRESS | workbench/packs, language | Code paths only unless noted | No Apple workflow run | Add remote DAP and validate builds and logs
+P15.08 | Apple · Recovery, cancellation, guidance and real Mac verification | BLOCKED | workbench/packs, language | Code paths only unless noted | No Apple workflow run | Need authorized Mac, host key and reconnection exercise
+P16.01 | Backend · Rust, Go, Python and Java toolchains, initialization and dependencies | IN_PROGRESS | workbench/packs, tasks, language | Cargo, Pyright and rust-analyzer | Debian 13 x64 | Complete project creation and dependency commands
+P16.02 | Backend · C, C++, Node, TypeScript and shell development | IN_PROGRESS | workbench/packs, tasks, language | clangd, TypeScript and Bash server tests | Debian 13 x64 | Complete project workflows
+P16.03 | Backend · Virtual environments, build, run, test, debug and profiles | IN_PROGRESS | workbench/packs, tasks, language | debugpy and Python execution | Debian 13 x64 | Expand virtual environment detection and debugger profiles
+P16.04 | Backend · Format, lint, docs, env, services and diagnostic navigation | IN_PROGRESS | workbench/packs, tasks, language | Task dependency and diagnostic tests | Debian 13 x64 | Expand lint, documentation and orchestration actions
+P17.01 | Notebooks · Plain text hierarchy, folding, lists, checkboxes, links, tables, metadata and TODO | IMPLEMENTED | notebook/lib, runtime, ui | org_unicode_spans_names_results_and_history | Debian 13 x64 | Validate interactive folding and navigation
+P17.02 | Notebooks · Named blocks, syntax, references and tangling | IMPLEMENTED | notebook/lib, runtime, ui | named block, cycle, tangle and path tests | Debian 13 x64 | Exercise highlighting in desktop
+P17.03 | Notebooks · Trusted single and selected execution, environments and cancellation | IMPLEMENTED | notebook/lib, runtime, ui | Python plus shell trust, timeout and cancel | Debian 13 x64 | Expand interpreter matrix
+P17.04 | Notebooks · Inline persistent results, Markdown and HTML exports | IMPLEMENTED | notebook/lib, runtime, ui | fenced_blocks_and_safe_exports and inline results | Debian 13 x64 | Validate UI reload
+P18.01 | Ownership · TOML global, workspace, per-language and platform overrides | IN_PROGRESS | app/config, commands, service profiles | Config and binding tests | Debian 13 x64 | Add layered workspace and per-language editor options
+P18.02 | Ownership · Keybindings, themes, font, line height, ligatures, cursor, indent, formatting and autosave | IN_PROGRESS | app/config, commands, service profiles | Config and binding tests | Debian 13 x64 | Expand formatting preferences and custom cursor controls
+P18.03 | Ownership · Terminal profiles, servers, extensions, AI and packs | IN_PROGRESS | app/config, commands, service profiles | Config and binding tests | Debian 13 x64 | Integrate separate profiles into graphical settings
+P18.04 | Ownership · Performance, reduced motion and accessibility | IN_PROGRESS | app/config, commands, service profiles | Config and binding tests | Debian 13 x64 | Extend accessibility and performance settings
+P18.05 | Ownership · Import, export, validation, reload, reset and portable mode | IN_PROGRESS | app/config, commands, service profiles | Config and binding tests | Debian 13 x64 | Portable mode, validation and reload available. Complete import and export
+P18.06 | Ownership · Graphical settings, direct editing and comment preservation | IMPLEMENTED | app/config, commands, service profiles | Config and binding tests | Debian 13 x64 | Verify comment round trips including nested tables
+P19.01 | Design · Original logo, icons, typography, keyboard hierarchy and spacing | IMPLEMENTED | assets, app/interface, canvas | Native screenshots and UI smoke | Linux X11 | Review native window chrome, icons and spacing
+P19.02 | Design · Dark, light, contrast and configurable accents | IMPLEMENTED | assets, app/interface, canvas | Native screenshots and UI smoke | Linux X11 | Inspect all themes and accent contrast
+P19.03 | Design · Context menus, tooltips, notifications, loading, empty and error states | IN_PROGRESS | assets, app/interface, canvas | Native screenshots and UI smoke | Linux X11 | Expand context menus and state coverage
+P19.04 | Design · Onboarding, welcome, workspace switcher, shortcuts and help | IN_PROGRESS | assets, app/interface, canvas | Native screenshots and UI smoke | Linux X11 | Review onboarding and workspace switcher
+P19.05 | Design · Accessible focus, reduced motion, multiple DPI, sizes and resolutions | IN_PROGRESS | assets, app/interface, canvas | Native screenshots and UI smoke | Linux X11 | Test screen readers, DPI and displays
+P20.01 | Security · Workspace trust, permissions, credentials and configuration validation | IN_PROGRESS | app, buffer, search, workbench, agent | Scoped checks only | Debian 13 x64 | Expand trust, credential and configuration coverage
+P20.02 | Security · Paths, symlinks, safe writes and crash recovery | IN_PROGRESS | app, buffer, search, workbench, agent | link refusal, recovery and write failures | Debian 13 x64 | Exercise platform-specific races and power loss
+P20.03 | Security · Process supervision, argument handling and extension isolation | IN_PROGRESS | app, buffer, search, workbench, agent | cancel, timeout and Wasmi tests | Debian 13 x64 | Harden detached process shutdown and guest lifecycle
+P20.04 | Security · Dependency and license audits | IN_PROGRESS | app, buffer, search, workbench, agent | CI policy job, SBOM and notices | Debian 13 x64 | Audit passed with maintenance warnings. Complete license review
+P20.05 | Security · Local logs, redaction and retention | PENDING | app, buffer, search, workbench, agent | — | — | Implement redacted diagnostic retention
+P20.06 | Security · Integrity, secure packages and transparent updates | IN_PROGRESS | app, buffer, search, workbench, agent | Scoped checks only | Debian 13 x64 | Add signed update metadata, rollback and publisher signing
+P20.07 | Security · Zero first-party telemetry, account-free offline use and controlled network inspection | IN_PROGRESS | app, buffer, search, workbench, agent | Offline UI smoke, no non-loopback calls observed | Linux X11 | Extend system-level network monitoring beyond libc
+P20.08 | Security · External network behavior documentation | IMPLEMENTED | app, buffer, search, workbench, agent | SECURITY.md and service notes | Documentation review | Maintain provider-specific disclosures
+P21.01 | Testing · Unit, property, differential, Unicode, undo and multi-cursor | IMPLEMENTED | Workspace tests, scripts, Actions | buffer differential and key tests | Debian 13 x64 | Expand randomized histories and cross-mode assertions
+P21.02 | Testing · Multibuffer, configuration, filesystem failure and crash recovery | VERIFIED | Workspace tests, scripts, Actions | 40-file undo, failure rollback, config validation and forced crash resave | Linux X11 | —
+P21.03 | Testing · Protocol, real LSP and DAP, Git, terminal and extension fixtures | IMPLEMENTED | Workspace tests, scripts, Actions | External server, terminal, Git and Wasmi suites | Debian 13 x64 | Broaden protocol and guest coverage
+P21.04 | Testing · UI, accessibility and cross-platform smoke | IN_PROGRESS | Workspace tests, scripts, Actions | X11 smoke and platform jobs | Debian 13 x64 | Expand accessibility and native GUI checks
+P21.05 | Testing · Performance, large files, leaks, child cleanup, offline, long stability and regression | IN_PROGRESS | Workspace tests, scripts, Actions | large files, cancellation and idle sample | Debian 13 x64 | Run long stability, leak and battery tests
+P21.06 | Testing · Rust repo, TS refactor, Python and native debug | IN_PROGRESS | Workspace tests, scripts, Actions | X11 Rust project, TS rename preview and debugpy | Debian 13 x64 | Full large repo refactor and native debugging pending
+P21.07 | Testing · Dozens of files, Git stage/commit and terminal applications | VERIFIED | Workspace tests, scripts, Actions | 40-file regex replacement and undo, Git staging and commit, vi | Debian 13 x64 | —
+P21.08 | Testing · Sandbox extension, script reload and AI multi-file review | IN_PROGRESS | Workspace tests, scripts, Actions | Wasmi, Lua reload, proposal and source binding tests | Debian 13 x64 | Full model workflow needs a configured provider
+P21.09 | Testing · Web preview, Android device, Mac and remote Mac | IN_PROGRESS | Workspace tests, scripts, Actions | Linux WebKitGTK only | Debian 13 x64 | Need Android and Mac infrastructure
+P21.10 | Testing · Crash restore, multi-GiB and offline | VERIFIED | Workspace tests, scripts, Actions | SIGKILL restore and resave, sparse file, offline libc guard | Linux X11 | —
+P21.11 | Testing · fmt, clippy, tests, release, audits and integration gates | IN_PROGRESS | Workspace tests, scripts, Actions | 67 default tests and strict lint, native package CI, security gate, focused integrations | Debian, GitHub Linux and Windows | Complete Mac validation and external coverage
+P22.01 | Packaging · Windows 10/11 x64 and ARM64, installer and portable ZIP | IN_PROGRESS | packaging, .github/workflows/ci.yml | Installer and ZIP binary verification, Windows process launch | Windows Server 2025 x64 | Test Windows 10 and 11, ARM64 and portable startup interaction
+P22.02 | Packaging · Start menu, PATH, Open With, associations, context menu and uninstall | IMPLEMENTED | packaging, .github/workflows/ci.yml | Install, launch and uninstall job | Windows Server 2025 x64 | Exercise optional explorer associations and PATH tasks
+P22.03 | Packaging · Intel and Apple Silicon bundle, DMG, signing and notarization | IN_PROGRESS | packaging, .github/workflows/ci.yml | CI 52053289424 | Native jobs pending | Verify Apple Silicon and Intel. Developer ID unavailable
+P22.04 | Packaging · Linux x64 and ARM64 AppImage, DEB, RPM, desktop entry and icon | IN_PROGRESS | packaging, .github/workflows/ci.yml | DEB install, removal and X11, AppImage extraction, RPM digest and inventory | Ubuntu 24.04 and Debian 13 x64 | ARM64 release and RPM install
+P22.05 | Packaging · Wayland and X11 tests | IN_PROGRESS | packaging, .github/workflows/ci.yml | X11 automation | Linux X11 | Exercise Wayland
+P22.06 | Packaging · Versions, notes, checksums and SBOM | VERIFIED | packaging, .github/workflows/ci.yml | 11 downloads, manifests, per-platform notices and CycloneDX | Windows and Linux x64 | —
+P22.07 | Packaging · Opt-in checks, verified update manifests, rollback and failure recovery | PENDING | packaging, .github/workflows/ci.yml | — | — | Implement signed, opt-in updater with rollback
+P22.08 | Packaging · Native runner install and uninstall validation | IN_PROGRESS | packaging, .github/workflows/ci.yml | Run 52053289424 and public package smoke | Windows Server 2025 and Ubuntu 24.04 | macOS, consumer Windows and RPM installation
+P23.01 | Repository · README, development, build, tests, architecture, contribution, security and changelog | IMPLEMENTED | Repository and .github/workflows | File and workflow inspection | GitHub | Verify public navigation and build instructions
+P23.02 | Repository · Extension SDK, compatibility, notices and owner license | IMPLEMENTED | Repository and .github/workflows | MIT selected and SBOM generated | GitHub | Expand SDK, review notices and compatibility
+P23.03 | Repository · Windows, Linux and macOS CI, cache, gates and security | IN_PROGRESS | Repository and .github/workflows | CI policy and two completed native jobs | GitHub Actions | Mac job cancelled, targeted follow-up in progress
+P23.04 | Repository · Packaging and gated version releases | VERIFIED | Repository and .github/workflows | 52083205594 reverified native job IDs, run and pinned digests | GitHub Releases for Windows and Linux | —
+P23.05 | Repository · Verified buildable main, milestones, remote permissions and authorized release upload | IN_PROGRESS | Repository and .github/workflows | Verified Git trees and prerelease source 9a05b23 | GitHub | Complete all platform checks
+P24.01 | Site · Isolated static, responsive branded animated site and interactive demonstration | IN_PROGRESS | website | Production browser interaction checks | Vercel and Chromium | Screenshot selector is interactive. Add deeper workflow demonstrations
+P24.02 | Site · Authentic screenshot, features, benchmarks, architecture, languages and platforms | IMPLEMENTED | website | Production browser interaction checks | Vercel and Chromium | Validate language and platform claims against each release
+P24.03 | Site · Extensions, AI, privacy, documentation, shortcuts and config | IMPLEMENTED | website | Production browser interaction checks | Vercel and Chromium | Keep configuration reference synchronized
+P24.04 | Site · Installation, release history, changelog, FAQ, security and GitHub | IMPLEMENTED | website | Production browser interaction checks | Vercel and Chromium | Review links after release
+P24.05 | Site · Light/dark, reduced motion, accessible navigation, SEO and social | IMPLEMENTED | website | Themes, reduced motion and 320–1440 px viewports | Vercel and Chromium | Complete accessibility and social preview checks
+P24.06 | Site · OS detection, platform selection, latest stable, real links and checksums | IMPLEMENTED | website | OS selectors, 5 links on four widths, real EXE and digest verification, offline API fallback | Public Chromium session | Retest discovery when a stable release exists
+P24.07 | Site · Authorized free deployment and live URL and download checks | VERIFIED | website | HTTP 200, Windows click and installer digest, all public files redownloaded and checked | Vercel Hobby and GitHub | —
+P25.01 | Audit · Repository-wide feature, integration, control and crash audit | IN_PROGRESS | Whole repository | Partial review | Linux and hosted workflows | Complete scenario-by-scenario audit after outstanding features
+P25.02 | Audit · Resource, dependency, performance, accessibility and platform audit | IN_PROGRESS | Whole repository | Partial review | Linux and hosted workflows | More devices, platform and assistive technology tests needed
+P25.03 | Audit · Documentation, installer, update and privacy audit | IN_PROGRESS | Whole repository | Partial review | Linux and hosted workflows | Audit installed packages, update flow and network behavior
+P25.04 | Audit · Fixes and retest against all acceptance criteria | IN_PROGRESS | Whole repository | Partial review | Linux and hosted workflows | Preserve remaining acceptance work and rerun gates
+P26.01 | Performance · 120 Hz and 8.33 ms, adaptive refresh, input-to-render and frame percentiles | BLOCKED | scripts/desktop-bench.py, search/examples/measure | Release on AMD EPYC 7763, software Vulkan | Debian 13 x64 | Need physical high-refresh GPU and input instrumentation
+P26.02 | Performance · Idle CPU, no redraw loop, startup cold under 1s and warm under 500ms | IN_PROGRESS | scripts/desktop-bench.py, search/examples/measure | X11 process start to visible map | Debian 13 x64 | Optimize launch, separate cold cache and first rendered text
+P26.03 | Performance · Process under 150 MB, aim 100 MB, GPU, children and total workspace | IN_PROGRESS | scripts/desktop-bench.py, search/examples/measure | Empty window RSS and child count | Debian 13 x64 | Separate GPU and child memory for realistic projects
+P26.04 | Performance · No eager server, browser, AI, mobile or unnecessary workers | IMPLEMENTED | scripts/desktop-bench.py, search/examples/measure | No children at idle on X11 | Debian 13 x64 | Verify process lifecycle on each target
+P26.05 | Performance · Bounded queues, memory, large files, search, LSP, extension and battery metrics | IN_PROGRESS | scripts/desktop-bench.py, search/examples/measure | 100-file search, sparse 3 GiB, 1,000 inserts | Debian 13 x64 | Add LSP, guest and battery measurements
+P26.06 | Performance · Repeatable hardware, OS, datasets, methodology and regression tracking | IMPLEMENTED | scripts/desktop-bench.py, search/examples/measure | Repeatable release and desktop harnesses | Debian 13 x64 | Extend regression comparisons to full benchmark suite
