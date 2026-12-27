@@ -12,8 +12,9 @@
 <div class="heroText"><div class="kicker"><i></i> Native desktop editor &nbsp; / &nbsp; Rust</div>
 <h1>One editor.<br><em>Your toolchain.</em></h1>
 <p>Open a folder and start coding offline. Bring in a language server, debugger or terminal when the work calls for it.</p>
-<div class="actions"><a class="primary" href="#download" id="suggest">Get SIGIL <span>↓</span></a><a class="quiet" href="guide.html">Read the guide ↗</a></div>
-<small>v0.1.0-dev.1 preview &nbsp; · &nbsp; MIT license &nbsp; · &nbsp; No account</small></div>
+<div class="actions"><a class="primary" href="#download" id="suggest">Get SIGIL <span>↓</span></a><a class="quiet" id="alternatives" href="guide.html#install">Installation guide ↗</a></div>
+<small><span id="version">Development preview</span> &nbsp; · &nbsp; MIT license &nbsp; · &nbsp; No account</small>
+<small id="caution"></small></div>
 <div class="art" aria-hidden="true"><canvas id="field"></canvas><div class="axis">+<span>+</span></div><div class="axis bot">+<span>+</span></div></div>
 </section>
 <section class="wrap showcase" id="editor">
@@ -42,7 +43,14 @@
 <div class="tabs" id="systems" aria-label="Operating system"><button data-os="windows">Windows</button><button data-os="macos">macOS</button><button data-os="linux">Linux</button></div>
 <div id="assets" aria-live="polite"></div>
 <noscript><a href="https://github.com/Arhaan-Siddiquee/SIGIL/releases">Browse published builds on GitHub</a></noscript>
-<div class="links"><a href="https://github.com/Arhaan-Siddiquee/SIGIL/releases">All releases ↗</a><a href="guide.html#install">Installation guide ↗</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.1">Checksums and notices ↗</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/CHANGELOG.md">Changelog ↗</a></div></div></section>
+<details id="verify" hidden>
+<summary>Check a downloaded file</summary>
+<p>Choose a SIGIL package to compare its SHA-256 with this release. The file stays in your browser. A match confirms identical bytes. It does not establish a trusted publisher signature.</p>
+<label for="package">Choose a file to check</label>
+<input id="package" type="file" accept=".exe,.zip,.dmg,.rpm,.deb,.AppImage">
+<output for="package" id="verdict" role="status"></output>
+</details>
+<div class="links"><a href="guide.html#install">Installation guide ↗</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL/releases" id="release-notes">Checksums and notices ↗</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL/releases">All releases ↗</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/CHANGELOG.md">Changelog ↗</a></div></div></section>
 </main>
 <footer class="wrap"><a class="brand" href="./"><img alt="" src="sigil.svg" width="28" height="28">SIGIL</a><a href="guide.html#faq">FAQ</a><a href="guide.html#privacy">Privacy</a><a href="guide.html#security">Security</a><a href="https://github.com/Arhaan-Siddiquee/SIGIL">Source ↗</a></footer>
 </body></html>

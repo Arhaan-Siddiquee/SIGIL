@@ -8,3 +8,11 @@ h1,h2{font-weight:500;letter-spacing:-.075em;line-height:1.02;text-wrap:balance}
 @media(max-width:850px){.bar{min-height:66px}.wrap{width:91%}nav{gap:16px}.hero{grid-template-columns:1fr .75fr;padding:60px 0 56px}.hero p{font-size:16px}.actions{gap:17px}.features{grid-template-columns:1fr;gap:45px}.band{margin:65px auto}.metrics div{padding-left:12px}.repo{display:none}}
 @media(max-width:650px){.wrap{width:89%}nav{gap:14px}.bar{gap:8px}.brand{font-size:15px;gap:6px}.brand img{width:28px;height:28px}nav a:first-child{display:none}.navdl{border:0;padding:0;font-size:13px}.hero{display:block;padding:47px 0 26px}.hero h1{font-size:clamp(49px,11.8vw,76px);margin:21px 0 18px}.hero p{font-size:16px}.art{width:79%;margin:10px auto 0}.primary{padding:13px 18px;gap:15px}.kicker,.number,small{font-size:10px}.actions{margin:24px 0 10px}.previewHead{align-items:flex-start;gap:10px;flex-direction:column}.tabs button{padding:7px 12px}.metrics{grid-template-columns:1fr;gap:25px}.asset{align-items:flex-start;flex-direction:column}.asset small{font-size:12px}.links,footer{gap:15px}footer .brand{width:100%}figcaption span:last-child{display:none}.guide{margin-top:42px}.guide h2{font-size:34px}.quiet{font-size:13px}.theme{font-size:18px}#download .band{padding:46px 0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+#caution:not(:empty){display:block;margin-top:4px}
+#verify{margin-top:22px;border-bottom:1px solid var(--line);padding-bottom:18px}
+#verify[hidden]{display:none}
+#verify label{display:block;font:13px var(--mono);margin:20px 0 8px;color:var(--sub)}
+#verify input{width:100%;max-width:100%;font:14px var(--mono);color:var(--ink)}
+#verify input::file-selector-button{padding:9px 14px;background:var(--soft);color:var(--mint);border:1px solid var(--line);border-radius:5px;font:inherit;cursor:pointer;margin-right:12px}
+#verify input:focus-visible{outline:2px solid var(--mint);outline-offset:4px}
+#verdict:not(:empty){display:block;margin-top:16px;font:14px/1.6 var(--mono);overflow-wrap:anywhere}

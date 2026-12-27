@@ -92,28 +92,73 @@ function setupDownloads() {
   const repo = 'Arhaan-Siddiquee/SIGIL';
   const base='https://github.com/'+repo+'/releases/download/';
   const ua=navigator.userAgentData?.platform || navigator.platform || '';
-  const mobile = /android|iphone|ipad/i.test(navigator.userAgent);
-  let selected = mobile ? 'windows' : /win/i.test(ua) ? 'windows' : /mac/i.test(ua) ? 'macos' : 'linux';
+  const mobile = /android|iphone|ipad/i.test(navigator.userAgent) ||
+     (/mac/i.test(ua) && navigator.maxTouchPoints > 1);
+  const detected = mobile ? null : /^win/i.test(ua) ? 'windows' : /mac/i.test(ua) ? 'macos' : /linux/i.test(ua) ? 'linux' : null;
+  let selected = detected || 'windows';
   const names={windows:'Windows', macos:'macOS', linux:'Linux'};
   let current = window.sigilRelease;
   const labels={'-setup.exe':'Installer', '-portable.zip':'Portable ZIP', '.dmg':'Disk image', '.deb':'Debian / Ubuntu', '.rpm':'RPM', '.AppImage':'AppImage'};
   const matcher=/^SIGIL-([0-9a-z.-]+)-(windows|linux|macos)-(x86_64|aarch64)(-setup\.exe|-portable\.zip|\.dmg|\.deb|\.rpm|\.AppImage)$/;
   function packages(release) {
     if (!release || release.draft || !/^v\d+\.\d+\.\d+([.-][a-z0-9.-]+)?$/.test(release.tag_name)) return [];
-    return (release.assets||[]).flatMap(a=>{
+    if (!Array.isArray(release.assets)) return [];
+    return release.assets.flatMap(a=>{
+      if(typeof a?.name !== 'string') return [];
       const m=a.name.match(matcher);
       if(!m || m[1]!==release.tag_name.slice(1) || a.browser_download_url!==base+release.tag_name+'/'+a.name ||
-          !(a.size>0) || !/^sha256:[0-9a-f]{64}$/.test(a.digest))return [];
+          !Number.isSafeInteger(a.size) || !(a.size>0) || !/^sha256:[0-9a-f]{64}$/.test(a.digest))return [];
       return [{...a,os:m[2],arch:m[3]==='x86_64'?'x64':m[2]==='macos'?'Apple Silicon':'ARM64',format:m[4]}];
     }).sort((a,b)=>Object.keys(labels).indexOf(a.format)-Object.keys(labels).indexOf(b.format));
   }
+  // No FileReader, file metadata or digest is sent to any endpoint.
+  const picker=$('#package'), verdict=$('#verdict');
+  let check=0;
+  picker.addEventListener('change', async () => {
+    const id=++check;
+    const file=picker.files[0];
+    verdict.textContent='';
+    if (!file) return;
+    const entries=packages(current).filter(asset=>asset.size===file.size);
+    if (!entries.length) {
+      verdict.textContent='Size mismatch. This file is not a complete package from '+current.tag_name+'. Do not install it.';
+      return;
+    }
+    if (file.size>128*1024*1024) {
+      verdict.textContent='For files over 128 MiB, use the local checksum command in the guide.';
+      return;
+    }
+    verdict.textContent='Checking SHA-256…';
+    try {
+      const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()));
+      if (id!==check) return;
+      const hash=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+      const match=entries.find(asset=>asset.digest==='sha256:'+hash);
+      verdict.textContent=match ? 'SHA-256 matches '+match.name+'.' :
+        'Checksum mismatch. Do not install this file. Download a fresh copy and try again.';
+    } catch {
+      if (id===check) verdict.textContent='Unable to read this file. Use the checksum command in the guide.';
+    }
+  });
   function show() {
     const list=packages(current);
     const available=list.filter(file=>file.os===selected);
     const area=$('#assets');
     for (const tab of all('[data-os]')) tab.setAttribute('aria-pressed',tab.dataset.os===selected);
     $('#status').textContent=list.length ? current.tag_name+(current.prerelease?' · Development prerelease':' · Stable release')+' · Hosted on GitHub Releases' : 'No verified binaries listed yet. You can build from source.';
-    $('#suggest').firstChild.textContent=available.length && !mobile?'Get SIGIL for '+names[selected]+' ':'Get SIGIL ';
+    const windows=list.find(f=>f.os==='windows' && f.arch==='x64' && f.format==='-setup.exe');
+    const direct=detected==='windows' && windows;
+    const hero=$('#suggest'), other=$('#alternatives');
+    hero.firstChild.textContent=direct?'Download for Windows x64 ':detected && list.some(f=>f.os===detected)?'Get SIGIL for '+names[detected]+' ':'Get SIGIL ';
+    hero.href=direct?windows.browser_download_url:'#download';
+    other.href=direct?'#download':'guide.html#install';
+    other.textContent=direct?'More downloads & checksums ↓':'Installation guide ↗';
+    $('#caution').textContent=direct && current.prerelease?'Unsigned installer. Windows may show a warning.':'';
+    if (list.length) {
+      $('#version').textContent=current.tag_name+(current.prerelease?' preview':'');
+      $('#release-notes').href='https://github.com/'+repo+'/releases/tag/'+current.tag_name;
+    }
+    $('#verify').hidden=!(list.length && globalThis.crypto?.subtle);
     area.replaceChildren();
     if (!available.length) {
       area.append(node('p','No published package is listed for '+names[selected]+'. See the installation guide for source builds.'));
@@ -143,10 +188,14 @@ function setupDownloads() {
         {signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
       if(!r.ok) return;
       const good=(await r.json()).filter(r=>packages(r).length);
-      const newest=good.find(r=>!r.prerelease)||good[0];
-      if (newest && (!current || newest.published_at > current.published_at ||
-         (current.prerelease && !newest.prerelease) ||
+      const newest=good.sort((a,b)=>Number(a.prerelease)-Number(b.prerelease) ||
+        String(b.published_at).localeCompare(String(a.published_at)))[0];
+      if (newest && (!current || (current.prerelease && !newest.prerelease) ||
+         (current.prerelease === newest.prerelease && newest.published_at > current.published_at) ||
          (newest.tag_name === current.tag_name && packages(newest).length > packages(current).length))) {
+        ++check;
+        picker.value='';
+        verdict.textContent='';
         current=newest;
         show();
       }
