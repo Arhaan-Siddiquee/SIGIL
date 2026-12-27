@@ -29,3 +29,14 @@ Launch | Visible ms | RSS KiB | Idle CPU, one core | Children sampled
 Median RSS was 86.4 MiB. Median window visibility was 637.47 ms. The four repeated launches had a 678.565 ms median, above the 500 ms target. There was one sample over one second. CPU values below one clock tick round to zero. Another run during concurrent browser work had 538–978 ms map times. Hardware profiling of graphics initialization and font discovery remains necessary before attributing startup cost. Window mapping precedes proof of an interactive frame.
 
 Cold-cache startup, 120 Hz frame pacing, 8.33 ms budget, input-to-photon latency, physical GPU memory, battery, long-session retention, realistic project totals and separate LSP and extension overhead remain unverified.
+
+## Published binary input sampling
+
+The published Linux x64 DEB was extracted and exercised with the same X11 software Vulkan setup. Run `python3 scripts/x11-input.py --bin /path/to/sigil-editor` under a dedicated 1400 × 900 Xvfb display with python-xlib and xdotool. The probe opens a blank plain-text file, dispatches one XTEST key per sample, polls a first-row pixel rectangle for change and waits 60 ms before the next key. It saves and validates the exact 40 input characters. Timings include virtual CPU scheduling, the application, display transport and polling. They do not isolate GPU frame time or physical input latency.
+
+Mesa software rasterizer | p50 ms | p95 ms | p99 ms
+---|---|---|---
+Default threads | 149.311 | 590.858 | 1471.332
+LP_NUM_THREADS=2 | 114.208 | 272.566 | 468.651
+
+Both runs miss the responsiveness goal on this setup. The second run explored CPU contention. Two runs on shared virtual hardware cannot establish a causal speedup. Do not force this setting on users. Repeat on hardware with independent input and presentation timestamps.

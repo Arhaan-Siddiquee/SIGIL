@@ -83,9 +83,13 @@ xdotool key Return
 sleep 1.1
 if [[ -n "$snap" ]]; then import -window "$w" "$snap/restore.webp"; fi
 kill -0 "$pid"
-xdotool mousemove --window "$w" 430 414
-sleep .35
-xdotool click 1
+if [[ "${SIGIL_LEGACY_RECOVERY:-0}" == 1 ]]; then
+    xdotool mousemove --window "$w" 430 414
+    sleep .35
+    xdotool click 1
+else
+    xdotool key Down Up Return
+fi
 wait_for_file "$f" "$SIGIL_HOME/session.json"
 sleep .5
 xdotool key ctrl+s

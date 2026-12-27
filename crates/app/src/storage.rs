@@ -146,10 +146,13 @@ impl App {
             let mut recover = Vec::new();
             if let Ok(items) = fs::read_dir(home().join("recovery")) {
                 for e in items.flatten().take(128) {
-                    if e.path().extension().is_some_and(|x| x == "json") {
-                        recover.push(e.path())
+                    if e.path().extension().is_some_and(|x| x == "json")
+                        && e.file_type().is_ok_and(|t| t.is_file())
+                    {
+                        recover.push((e.path(), Buffer::recovery_source(&e.path())))
                     }
                 }
+                recover.sort_by(|a, b| b.0.cmp(&a.0));
             }
             Box::new(move |app| {
                 if let Ok(cfg) = settings {
@@ -324,6 +327,7 @@ impl App {
             return;
         }
         let limit = self.cfg.large_mib * 1024 * 1024;
+        let resume_history = self.cfg.retain_saved_undo && !reload;
         let old = self
             .tabs
             .iter()
@@ -337,11 +341,19 @@ impl App {
             if p.is_dir() {
                 return Box::new(move |app| app.activate(p));
             }
-            let (b, page) = match Tab::load(&p, limit) {
+            let (mut b, page) = match Tab::load(&p, limit) {
                 Ok(v) => v,
                 Err(e) => return message(format!("{} · {e}", p.display())),
             };
+            let history_error = if resume_history && page.is_none() {
+                b.resume_undo(&home().join("undo")).err()
+            } else {
+                None
+            };
             Box::new(move |app| {
+                if let Some(e) = history_error {
+                    app.notice(format!("Opened file without undo history · {e}"));
+                }
                 if app.roots.is_empty()
                     && let Some(dir) = p.parent()
                 {
@@ -396,6 +408,7 @@ impl App {
             return;
         };
         let snap = t.buf.snapshot();
+        let archive = self.cfg.retain_saved_undo.then(|| t.buf.clone());
         let id = t.id;
         if self
             .tabs
@@ -407,6 +420,13 @@ impl App {
         }
         self.tabs[self.current].saving = self.job(true, move || {
             let saved = snap.save(&p, force);
+            let history_error = match (archive, &saved) {
+                (Some(mut snapshot), Ok(receipt)) => {
+                    snapshot.mark_saved(receipt.clone());
+                    snapshot.persist_undo(&home().join("undo")).err()
+                }
+                _ => None,
+            };
             Box::new(move |app| {
                 let Some(t) = app.tabs.iter_mut().find(|t| t.id == id) else {
                     return;
@@ -421,7 +441,13 @@ impl App {
                         t.conflict = false;
                         t.preview = false;
                         t.due = Some(Instant::now());
-                        app.notice(format!("Saved {}", p.display()));
+                        if let Some(e) = history_error {
+                            app.notice(format!(
+                                "Saved file, but undo history could not be stored · {e}"
+                            ));
+                        } else {
+                            app.notice(format!("Saved {}", p.display()));
+                        }
                         if new {
                             app.scan()
                         }
@@ -508,7 +534,7 @@ impl App {
                 }
                 app.add(b, None, source, false);
                 app.tabs[app.current].recovery = path.clone();
-                app.recovery.retain(|p| p != &path);
+                app.recovery.retain(|(p, _)| p != &path);
             }),
         });
     }

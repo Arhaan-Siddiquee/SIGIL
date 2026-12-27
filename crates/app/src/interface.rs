@@ -938,7 +938,7 @@ impl App {
         let escape = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
         let enter = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
         let root = self.root();
-        let list = matches!(kind.as_str(), "Commands" | "Quick open");
+        let list = matches!(kind.as_str(), "Commands" | "Quick open" | "Restore");
         let down = list && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowDown));
         let up = list && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowUp));
         Modal::new(Id::new("modal")).show(ctx,|ui|{
@@ -946,10 +946,27 @@ impl App {
             ui.horizontal(|ui|{ui.heading(&kind);ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if ui.button("Esc").clicked(){dismiss=true}})});
             if !self.modal.subject.as_os_str().is_empty(){ui.label(self.modal.subject.display().to_string());}
             if kind=="Restore"{
-                if self.recovery.is_empty(){ui.weak("No recovery snapshots.");}
-                ScrollArea::vertical().max_height(300.).show(ui,|ui|for p in &self.recovery{
-                    if ui.button(short(p)).clicked(){restore=Some(p.clone())}
-                });return
+                if self.recovery.is_empty() {
+                    ui.weak("No recovery snapshots.");
+                    return
+                }
+                let last = self.recovery.len() - 1;
+                let selected = &mut self.modal.selected;
+                if down { *selected = (*selected + 1).min(last); }
+                if up { *selected = selected.saturating_sub(1); }
+                *selected = (*selected).min(last);
+                ScrollArea::vertical().max_height(300.).show(ui, |ui| {
+                    for (i, (p, source)) in self.recovery.iter().enumerate() {
+                        let label = source.as_deref().map(short).unwrap_or_else(|| "Untitled".into());
+                        let entry = ui.selectable_label(i == *selected, format!("{label}  ·  {}", short(p)));
+                        if entry.clicked() || (i == *selected && enter && !escape) {
+                            restore = Some(p.clone());
+                        }
+                        if i == *selected && (up || down) { entry.scroll_to_me(None); }
+                        if let Some(source) = source { entry.on_hover_text(source.display().to_string()); }
+                    }
+                });
+                return
             }
             if let Some(text)=confirm{
                 ui.label(text);
@@ -1075,6 +1092,9 @@ impl App {
                     ui.checkbox(&mut cfg.persistent_undo, "Save undo in recovery");
                     ui.end_row();
                     ui.checkbox(&mut cfg.reduce_motion, "Reduce motion");
+                    ui.checkbox(&mut cfg.retain_saved_undo, "Keep undo after saving")
+                        .on_hover_text("Keep previous source text locally in the undo folder. Turning this off preserves existing files.");
+                    ui.end_row();
                 });
                 ui.collapsing("Keyboard shortcuts", |ui| {
                     ui.weak("Ctrl uses Command on macOS. Empty shortcuts disable the default.");

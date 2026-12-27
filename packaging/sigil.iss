@@ -50,6 +50,9 @@ Root: HKCU; Subkey: "Software\Classes\Directory\shell\SIGIL"; ValueName: "Icon";
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\SIGIL\command"; ValueType: string; ValueData: """{app}\sigil-editor.exe"" ""%1"""; Tasks: context
 #include "associations.iss"
 
+[Run]
+Filename: "{app}\sigil-editor.exe"; Description: "Launch SIGIL"; Flags: postinstall nowait skipifsilent
+
 [Code]
 const Marker = 'Software\SIGIL\Installer';
 

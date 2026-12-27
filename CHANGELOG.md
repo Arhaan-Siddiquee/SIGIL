@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-dev.2 · Recovery and installation
+
+- Enable **Keep undo after saving** to reopen a saved file with its undo branches. This is off by default. Earlier text stays in the local profile. Changed files on disk take priority over history.
+- The recovery picker now displays the source name and supports arrow keys and Enter.
+- Windows Setup can launch the editor on completion. The optional Open With task now registers the source extensions. A graphics startup error opens a dialog when launching from Explorer.
+- Added package checks for opening source files, Windows shell integration, saved history and crash recovery. See [the test ledger](FEATURE_MATRIX.md) for platform coverage.
+
 ## 0.1.0-dev.1 · Development preview
 
 - Native wgpu desktop, Unicode rope editing, branching undo, autosave, recovery and a paged large-file viewer.

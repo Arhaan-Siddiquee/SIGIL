@@ -49,6 +49,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component rustfmt
       - run: cargo +stable fmt --all --check
+      - run: python3 scripts/matrix.py --check
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-audit
@@ -87,7 +88,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends desktop-file-utils libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2 mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool rpm
+          sudo apt-get install -y --no-install-recommends desktop-file-utils libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2 mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool rpm python3-xlib
       - name: macOS icon tools
         if: runner.os == 'macOS'
         run: brew list librsvg >/dev/null || brew install librsvg
@@ -117,15 +118,18 @@ jobs:
           trap 'sudo apt-get remove -y sigil-editor' EXIT
           sigil-editor --version
           xvfb-run -a bash packaging/smoke-linux.sh
+          xvfb-run -a /usr/bin/python3 scripts/x11-history.py /usr/bin/sigil-editor
+          xvfb-run -a bash scripts/ui-smoke.sh /usr/bin/sigil-editor
       - name: Windows install and uninstall smoke test
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $installer = (Get-ChildItem 'dist\*-setup.exe').FullName
           $dest = Join-Path $env:RUNNER_TEMP SIGIL
-          $setup = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=""$dest""" -Wait -PassThru
+          $setup = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=context,path,associate /DIR=""$dest""" -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw 'Installer failed' }
           $app = Join-Path $dest sigil-editor.exe
+          & ./packaging/check-windows.ps1 -App $app
           if ((Get-FileHash $app).Hash -ne (Get-FileHash target\release\sigil-editor.exe).Hash) { throw 'Installed binary mismatch' }
           $portable = Join-Path $env:RUNNER_TEMP zipcheck
           Expand-Archive (Get-ChildItem 'dist\*-portable.zip').FullName -DestinationPath $portable
@@ -133,15 +137,21 @@ jobs:
           $probe = Start-Process "$portable\SIGIL\sigil-editor.exe" -ArgumentList '--version' -Wait -PassThru
           if ($probe.ExitCode -ne 0) { throw 'Portable application failed to start' }
           $env:SIGIL_HOME = Join-Path $env:RUNNER_TEMP ProfileCheck
-          $editor = Start-Process $app -ArgumentList '--new-window' -PassThru
+          $sample = Join-Path $env:RUNNER_TEMP 'sigil example.rs'
+          Set-Content -Path $sample -Value 'fn main() {}'
+          $editor = Start-Process $app -ArgumentList "--new-window ""$sample""" -PassThru
           try {
             for ($i = 0; $i -lt 100; $i++) {
               Start-Sleep -Milliseconds 200
               $editor.Refresh()
               if ($editor.HasExited) { throw "Installed app exited at launch ($($editor.ExitCode))" }
-              if ($editor.MainWindowHandle -ne 0 -and $editor.Responding) { break }
+              if ($editor.MainWindowHandle -ne 0 -and $editor.Responding -and (Test-Path "$env:SIGIL_HOME\session.json")) {
+                $active = (Get-Content "$env:SIGIL_HOME\session.json" -Raw | ConvertFrom-Json).active
+                if ($active -and $active.EndsWith('sigil example.rs')) { break }
+              }
             }
             if ($editor.MainWindowHandle -eq 0 -or !$editor.Responding) { throw 'No responsive SIGIL window' }
+            if (!$active -or !$active.EndsWith('sigil example.rs')) { throw 'Installed app did not open source file' }
             Write-Output "Installed application opened window $($editor.MainWindowTitle)"
           } finally {
             if (!$editor.HasExited) {
@@ -151,6 +161,7 @@ jobs:
           }
           $exit = Start-Process (Join-Path $dest unins000.exe) -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if (($exit.ExitCode -ne 0) -or (Test-Path $app)) { throw 'Uninstall check failed' }
+          & ./packaging/check-windows.ps1 -App $app -Removed
       - name: macOS disk image smoke test
         if: runner.os == 'macOS'
         run: |
@@ -158,6 +169,23 @@ jobs:
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" dist/*.dmg
           trap 'hdiutil detach "$mount"' EXIT
           "$mount/SIGIL.app/Contents/MacOS/sigil-editor" --version
+          export SIGIL_HOME="$RUNNER_TEMP/sigil-apple-profile"
+          echo 'import Swift' > "$RUNNER_TEMP/Sigil sample.swift"
+          "$mount/SIGIL.app/Contents/MacOS/sigil-editor" "$RUNNER_TEMP/Sigil sample.swift" &
+          editor=$!
+          trap 'kill "$editor" 2>/dev/null || true; wait "$editor" || true; hdiutil detach "$mount"' EXIT
+          for i in {1..120}; do
+            kill -0 "$editor"
+            if grep -q 'Sigil sample.swift' "$SIGIL_HOME/session.json" 2>/dev/null; then
+              sleep 2
+              kill -0 "$editor"
+              echo 'Mounted desktop app opened the Swift file in a fresh profile.'
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo 'No opened Swift file recorded' >&2
+          exit 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-${{ matrix.runner }}
@@ -168,7 +196,8 @@ jobs:
 
   prerelease:
     if: >-
-      success() && github.event_name == 'workflow_dispatch' && inputs.prerelease &&
+      success() && ((github.event_name == 'workflow_dispatch' && inputs.prerelease) ||
+      (github.event_name == 'push' && github.event.head_commit.message == 'Publish tested prerelease v0.1.0-dev.2')) &&
       needs.policy.result == 'success' && needs.native.result == 'success' &&
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
@@ -189,19 +218,23 @@ jobs:
           merge-multiple: true
       - name: Verify reviewed version, packages and checksums
         env:
-          CONFIRMED: ${{ inputs.confirm_tag }}
+          CONFIRMED: ${{ github.event_name == 'push' && 'v0.1.0-dev.2' || inputs.confirm_tag }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/app/Cargo.toml", "rb"))["package"]["version"])')
           test "$CONFIRMED" = "v$version"
           echo "SIGIL_TAG=v$version" >> "$GITHUB_ENV"
           cd dist
+          for target in linux-x86_64 windows-x86_64 macos-aarch64; do
+            test -s "SIGIL-$version-$target-SHA256SUMS.txt"
+          done
           for manifest in *-SHA256SUMS.txt; do sha256sum -c "$manifest"; done
           test -n "$(find . -type f -name '*-SHA256SUMS.txt' -print -quit)"
           for manifest in *-SHA256SUMS.txt; do
             base=${manifest%-SHA256SUMS.txt}
             test -s "$base.cdx.json"
+            test -s "$base-NOTICES.txt"
             case "$base" in
-              *-linux-*) test -s "$base.deb"; test -s "$base.AppImage" ;;
+              *-linux-*) test -s "$base.deb"; test -s "$base.AppImage"; test -s "$base.rpm" ;;
               *-macos-*) test -s "$base.dmg" ;;
               *-windows-*) test -s "$base-setup.exe"; test -s "$base-portable.zip" ;;
               *) exit 1 ;;
@@ -213,5 +246,5 @@ jobs:
         run: |
           gh release create "$SIGIL_TAG" dist/* --target "$GITHUB_SHA" --prerelease \
             --title "SIGIL $SIGIL_TAG" --generate-notes \
-            --notes "Development build for testing. Only packages from successful native jobs are included. Windows packages are unsigned. macOS packages use ad hoc signatures without notarization. See FEATURE_MATRIX.md for tested workflows and known gaps."
+            --notes "Development preview. See [changes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/CHANGELOG.md), [installation guide](https://sigil-editor.vercel.app/guide.html#install) and [tested functionality](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/FEATURE_MATRIX.md). Windows and Linux builds are unsigned. macOS uses ad hoc signatures without notarization. Check the platform SHA-256 file before installing. Keep backups of important work."
 

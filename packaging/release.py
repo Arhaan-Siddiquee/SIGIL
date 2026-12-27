@@ -295,7 +295,7 @@ def windows(binary, tmp, out):
     exts = "txt md rs go py c h cpp hpp js ts tsx jsx css html json toml yaml java kt swift sh".split()
     put(tmp / "associations.iss", "".join(
         f'Root: HKCU; Subkey: "Software\\Classes\\.{ext}\\OpenWithProgids"; ValueName: "SIGIL.Source"; '
-        'ValueType: none; Flags: uninsdeletevalue; Tasks: associate\n' for ext in exts))
+        'ValueType: string; ValueData: ""; Flags: uninsdeletevalue; Tasks: associate\n' for ext in exts))
     iscc = shutil.which("ISCC.exe") or Path(os.environ["ProgramFiles(x86)"]) / "Inno Setup 6/ISCC.exe"
     numeric = ".".join((VERSION.split("-")[0], "0"))
     arch = "arm64" if ARCH == "aarch64" else "x64compatible"

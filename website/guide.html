@@ -39,15 +39,17 @@ minimap = false
 mode = "Standard"
 large_mib = 128
 persistent_undo = false
+retain_saved_undo = false
 autosave = false
 
 [platform.windows]
 size = 16.0</code></pre>
+<p>After a crash, open the command palette and search for <strong>Restore</strong>. Pick a snapshot and review it before saving. From dev.2 onward, the arrow keys and Enter work here. Enable <code>persistent_undo</code> to include undo in crash snapshots. Use <code>retain_saved_undo</code> in dev.2 to keep older revisions after a clean save. These local files may contain sensitive text. To clear stored history, turn the option off, quit SIGIL and remove the matching history files in the profile’s <code>undo</code> folder. Keep the separate <code>recovery</code> directory for unsaved changes.</p>
 <p>Choose Graphite, Paper or Contrast. Font size accepts 9–48 and tab width accepts 1–16. A large file opens in a read-only paged view.</p></section>
 <section id="tools"><h2>Languages and tools</h2>
 <p>The native desktop uses Rust, wgpu, COSMIC Text, a Ropey text buffer and background Tree-sitter parsing. Syntax fixtures cover Rust, C, C++, Go, Python, Java, Kotlin, Swift, JavaScript, TypeScript, JSX, TSX, HTML, CSS, JSON, YAML, TOML, Markdown, Bash and SQL.</p>
 <p>To use completion, install the relevant language server. In a trusted folder, open Language, check the launcher and start a session. Debug adapters start separately. For a shell choose Terminal and then + Shell. Use Git → Refresh at a repository root. The Packs panel displays project tools and their arguments before running them.</p>
-<p>Set up <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/tree/main/crates/language">servers and adapters</a> or configure <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/tree/main/crates/workbench">tasks and mobile toolchains</a>. Android needs a JDK and SDK. Apple builds need a genuine Mac with Xcode. Mobile builds and remote Mac execution have not been verified.</p></section>
+<p>Set up <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/tree/main/crates/language">servers and adapters</a> or configure <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/tree/main/crates/workbench">tasks and mobile toolchains</a>. Android needs a JDK and SDK. Apple builds need a genuine Mac with Xcode. A Java project produced a debug APK and AAB using the Android pack. Device execution, iOS app installation and remote Mac builds are unverified.</p></section>
 <section id="extensions"><h2>Write a text transform</h2><p>Create a local folder with <code>extension.toml</code> and <code>module.wat</code>. This example replaces every space in a selection with an underscore.</p>
 <pre><code>api = 1
 name = "Underscores"

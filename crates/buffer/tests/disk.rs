@@ -184,3 +184,62 @@ fn refuses_symlink_replacement_and_hard_links() {
     assert!(b.snapshot().save(&path, true).is_err());
     assert_eq!(fs::read_to_string(&other).unwrap(), "one");
 }
+
+#[test]
+fn saved_undo_keeps_branches_but_never_replaces_fresh_content() {
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path().join("undo");
+    let path = tmp.path().join("file.rs");
+    fs::write(&path, "base\r\n").unwrap();
+    let mut b = Buffer::load(&path).unwrap();
+    assert!(!b.resume_undo(&dir).unwrap());
+    b.insert("α");
+    let branch = b.id();
+    assert!(b.undo());
+    b.insert("雪");
+    assert!(b.persist_undo(&dir).is_err());
+    let saved = b.snapshot().save(&path, false).unwrap();
+    b.mark_saved(saved);
+    b.persist_undo(&dir).unwrap();
+    let mut fresh = Buffer::load(&path).unwrap();
+    assert!(fresh.resume_undo(&dir).unwrap());
+    assert_eq!(fresh.rope(), b.rope());
+    assert!(!fresh.dirty());
+    assert!(fresh.undo());
+    assert!(fresh.dirty());
+    assert!(fresh.redo());
+    assert!(!fresh.dirty());
+    assert!(fresh.jump_to(branch));
+    assert!(fresh.rope().to_string().starts_with('α'));
+    fs::write(&path, "updated\n").unwrap();
+    let mut changed = Buffer::load(&path).unwrap();
+    assert!(!changed.resume_undo(&dir).unwrap());
+    assert_eq!(changed.rope().to_string(), "updated\n");
+    let archive = fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+    assert_eq!(
+        Buffer::recovery_source(&archive),
+        Some(path.canonicalize().unwrap())
+    );
+    fs::write(archive, b"{bad journal").unwrap();
+    assert!(changed.resume_undo(&dir).is_err());
+    assert!(!changed.undo());
+    assert_eq!(fs::read_to_string(path).unwrap(), "updated\n");
+}
+
+#[test]
+fn undo_history_budget_does_not_delete_other_files() {
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path().join("undo");
+    fs::create_dir(&dir).unwrap();
+    let other = dir.join("keep");
+    fs::File::create(&other)
+        .unwrap()
+        .set_len(256 * 1024 * 1024)
+        .unwrap();
+    let path = tmp.path().join("source");
+    fs::write(&path, "source").unwrap();
+    let doc = Buffer::load(&path).unwrap();
+    assert!(doc.persist_undo(&dir).is_err());
+    assert_eq!(other.metadata().unwrap().len(), 256 * 1024 * 1024);
+    assert_eq!(fs::read_to_string(path).unwrap(), "source");
+}

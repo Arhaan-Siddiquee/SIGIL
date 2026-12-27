@@ -61,7 +61,7 @@ struct App {
     fresh: bool,
     roots: Vec<PathBuf>,
     recent: Vec<PathBuf>,
-    recovery: Vec<PathBuf>,
+    recovery: Vec<(PathBuf, Option<PathBuf>)>,
     trusted: bool,
     files: Vec<(PathBuf, bool)>,
     collapsed: HashSet<PathBuf>,
@@ -325,9 +325,34 @@ fn main() {
             Ok(Box::new(App::new(&cc.egui_ctx, args, fresh)))
         }),
     ) {
-        eprintln!(
+        let error = format!(
             "{NAME} could not start its native renderer. Check the display connection and graphics driver. {e}"
         );
+        eprintln!("{error}");
+        #[cfg(target_os = "windows")]
+        show_startup_failure(&error);
         std::process::exit(1)
+    }
+}
+
+// GUI subsystem builds usually have no stderr visible to the person launching
+// from Explorer. Report startup errors even when wgpu could not create a window.
+#[cfg(target_os = "windows")]
+fn show_startup_failure(error: &str) {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn MessageBoxW(
+            hwnd: *mut std::ffi::c_void,
+            text: *const u16,
+            caption: *const u16,
+            flags: u32,
+        ) -> i32;
+    }
+    let text: Vec<_> = error.encode_utf16().chain([0]).collect();
+    let caption: Vec<_> = NAME.encode_utf16().chain([0]).collect();
+    // SAFETY: the buffers are NUL terminated and remain live until the
+    // synchronous dialog returns. A null owner is valid for this Win32 API.
+    unsafe {
+        MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), 0x10);
     }
 }

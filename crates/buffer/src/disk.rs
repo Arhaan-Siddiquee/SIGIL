@@ -199,7 +199,7 @@ impl Source {
         Ok(hash.finalize().as_bytes() != &self.hash)
     }
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Receipt {
     source: Source,
     id: u64,
@@ -406,7 +406,108 @@ struct Record {
 }
 
 impl Buffer {
+    /// Display metadata only. The compact v1 writer puts the source before the
+    /// potentially very large history. Restore still validates the full file.
+    pub fn recovery_source(file: &Path) -> Option<PathBuf> {
+        if !fs::symlink_metadata(file).ok()?.is_file() {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        File::open(file)
+            .ok()?
+            .take(16 * 1024)
+            .read_to_end(&mut bytes)
+            .ok()?;
+        let mut de =
+            serde_json::Deserializer::from_slice(bytes.strip_prefix(br#"{"version":1,"source":"#)?);
+        let source = Option::<Source>::deserialize(&mut de).ok()??;
+        Some(source.path)
+    }
+
+    fn undo_path(&self, directory: &Path) -> io::Result<PathBuf> {
+        let source = self
+            .source
+            .as_ref()
+            .ok_or_else(|| invalid("No saved source"))?;
+        let key = blake3::hash(source.path.as_os_str().as_encoded_bytes());
+        Ok(directory.join(format!("{}.undo", key.to_hex())))
+    }
+
+    /// Called on a writer thread with the exact snapshot acknowledged by Save.
+    /// Unlike crash recovery, this journal survives a clean shutdown.
+    pub fn persist_undo(&self, directory: &Path) -> io::Result<()> {
+        if self.dirty() {
+            return Err(invalid("Refusing to persist an unsaved revision as clean"));
+        }
+        let path = self.undo_path(directory)?;
+        fs::create_dir_all(directory)?;
+        if !fs::symlink_metadata(directory)?.is_dir() || path.is_symlink() {
+            return Err(invalid("Unsafe undo history path"));
+        }
+        // Never evict the user's history without asking. Charge other files
+        // against this profile's limit, allowing same-path replacement.
+        let mut available = 256_u64 * 1024 * 1024;
+        for entry in fs::read_dir(directory)? {
+            let entry = entry?;
+            if entry.path() != path && entry.file_type()?.is_file() {
+                available = available.saturating_sub(entry.metadata()?.len());
+            }
+        }
+        let limit = available.min(32 * 1024 * 1024);
+        if self.rope().len_bytes() as u64 > limit {
+            return Err(invalid("Undo storage limit reached"));
+        }
+        self.write_journal(&path, true, limit)
+    }
+
+    /// Start from a fresh file read. Never substitute cached text for on-disk
+    /// content, including when a history file is stale or corrupted.
+    pub fn resume_undo(&mut self, directory: &Path) -> io::Result<bool> {
+        if self.dirty() || self.nodes.len() != 1 {
+            return Err(invalid("Can only resume history on a fresh open"));
+        }
+        let path = self.undo_path(directory)?;
+        if directory.is_symlink() {
+            return Err(invalid("Unsafe undo directory"));
+        }
+        let meta = match fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+            result => result?,
+        };
+        if !meta.is_file() || meta.len() > 32 * 1024 * 1024 {
+            return Err(invalid("Unsupported undo file"));
+        }
+        let mut previous = Self::restore(&path)?;
+        let Some(prior) = &previous.source else {
+            return Ok(false);
+        };
+        let src = self
+            .source
+            .as_ref()
+            .ok_or_else(|| invalid("No saved source"))?;
+        if previous.dirty()
+            || prior.path != src.path
+            || prior.hash != src.hash
+            || prior.len != src.len
+            || previous.encoding() != self.encoding()
+            || previous.data().breaks != self.data().breaks
+            || previous.rope() != self.rope()
+        {
+            return Ok(false);
+        }
+        // A newly opened document retains its own data and save identity.
+        let index = previous.index;
+        Arc::make_mut(&mut previous.nodes)[index].data = self.data().clone();
+        previous.source = self.source.clone();
+        previous.identity = self.identity.clone();
+        *self = previous;
+        Ok(true)
+    }
+
     pub fn checkpoint(&self, path: &Path, history: bool) -> io::Result<()> {
+        self.write_journal(path, history, 512 * 1024 * 1024)
+    }
+    fn write_journal(&self, path: &Path, history: bool, budget: u64) -> io::Result<()> {
         let path = target_path(path)?;
         let parent = path.parent().unwrap();
         if self.path() == Some(path.as_path()) {
@@ -458,6 +559,9 @@ impl Buffer {
             let mut w = BufWriter::new(&mut file);
             serde_json::to_writer(&mut w, &journal)?;
             w.flush()?;
+        }
+        if file.as_file().metadata()?.len() > budget {
+            return Err(invalid("Journal exceeds storage limit"));
         }
         file.as_file().sync_all()?;
         file.persist(path.as_path()).map_err(|e| e.error)?;
