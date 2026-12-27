@@ -1,4 +1,4 @@
-name: Publish tested development packages
+name: Add tested Apple Silicon package
 on:
   push:
     branches: [main]
@@ -12,61 +12,48 @@ jobs:
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner &&
-      github.event.head_commit.message == 'Publish tested Windows and Linux packages from run 52053289424'
+      github.event.head_commit.message == 'Attach verified Apple Silicon disk image from run 52083205535'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: Arhaan-Siddiquee/SIGIL
-      SOURCE: 9a05b23b00fed8cf7345b7690fe6ed57cfd438da
-      BUILD: '52053289424'
+      SOURCE: 4e1afbe9ebcb7cd067c4f19d3d76676dd9a28ca9
+      RELEASE: 9a05b23b00fed8cf7345b7690fe6ed57cfd438da
+      BUILD: '52083205535'
+      TAG: v0.1.0-dev.1
     steps:
-      - name: Verify successful policy and native installation checks
+      - name: Require native Mac success and identical application source
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPO/actions/runs/$BUILD" > run.json
-          jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="main" and .event=="push" and .path==".github/workflows/ci.yml" and .head_repository.full_name=="Arhaan-Siddiquee/SIGIL"' run.json
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > release.json
+          jq -e --arg sha "$RELEASE" '.target_commitish==$sha and .prerelease and (.assets | length)==11' release.json
+          gh api "repos/$GH_REPO/compare/$RELEASE...$SOURCE" | jq -e '[.files[].filename]==[".github/workflows/promote.yml"]'
+          gh api "repos/$GH_REPO/actions/runs/$BUILD" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="main" and .event=="push" and .path==".github/workflows/ci.yml" and .head_repository.full_name=="Arhaan-Siddiquee/SIGIL"'
           gh api "repos/$GH_REPO/actions/runs/$BUILD/jobs" > jobs.json
-          for id in 160949242280 160949242286 160949242385; do
+          for id in 161044561898 161044561966; do
             jq -e --argjson id "$id" '.jobs[] | select(.id==$id and .conclusion=="success") | .name' jobs.json
           done
-      - name: Retrieve pinned artifacts and check archive and package digests
+      - name: Verify Apple Silicon artifacts before adding files
         run: |
           set -euo pipefail
-          mkdir dist
-          fetch_artifact() {
-            gh api "repos/$GH_REPO/actions/artifacts/$1" > artifact.json
-            jq -e --arg sha "$SOURCE" --arg name "$2" --argjson run "$BUILD" --arg digest "sha256:$3" '.name==$name and .digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$sha and .expired==false' artifact.json
-            gh api "repos/$GH_REPO/actions/artifacts/$1/zip" > archive.zip
-            echo "$3  archive.zip" | sha256sum -c -
-            unzip -n archive.zip -d dist
-          }
-          fetch_artifact 17953905638 native-ubuntu-24.04 4e060d188c2d01cc06db8935a97a051c90bd8ff1063fcccfc4501ffc470e091e
-          fetch_artifact 17953758379 native-windows-2025 06ace8b9ee3f3df7212127737f04791b860e58eacc2afc3cf90289c69a51df60
+          id=17966110531
+          digest=3cd298f63b4a9e8f9eaa1015bbdcbe69b0eead882f06bc10ac1c00e66eec2714
+          gh api "repos/$GH_REPO/actions/artifacts/$id" | jq -e --arg sha "$SOURCE" --argjson run "$BUILD" --arg digest "sha256:$digest" '.name=="native-macos-15" and .digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$sha and .expired==false'
+          gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > archive.zip
+          echo "$digest  archive.zip" | sha256sum -c -
+          unzip -n archive.zip -d dist
           cd dist
-          for base in SIGIL-0.1.0-dev.1-{windows,linux}-x86_64; do
-            sha256sum -c "$base-SHA256SUMS.txt"
-            test -s "$base.cdx.json"
-            test -s "$base-NOTICES.txt"
-          done
-          test -s SIGIL-0.1.0-dev.1-windows-x86_64-setup.exe
-          test -s SIGIL-0.1.0-dev.1-windows-x86_64-portable.zip
-          test -s SIGIL-0.1.0-dev.1-linux-x86_64.deb
-          test -s SIGIL-0.1.0-dev.1-linux-x86_64.AppImage
-          test -s SIGIL-0.1.0-dev.1-linux-x86_64.rpm
-          test "$(find . -type f | wc -l)" -eq 11
-      - name: Publish unsigned prerelease at the tested source commit
+          base=SIGIL-0.1.0-dev.1-macos-aarch64
+          sha256sum -c "$base-SHA256SUMS.txt"
+          test -s "$base.cdx.json"
+          test -s "$base-NOTICES.txt"
+          test -s "$base.dmg"
+          test "$(find . -type f | wc -l)" -eq 4
+          gh release upload "$TAG" "$base.dmg" "$base.cdx.json" "$base-NOTICES.txt" "$base-SHA256SUMS.txt"
+      - name: Record Apple platform verification
         run: |
           set -euo pipefail
-          cat > notes.md <<'NOTES'
-          SIGIL is an experimental Rust desktop editor. Start with a backed-up project. No account, compiler or model is needed to edit local files.
-
-          - **Windows x64** — Download the setup EXE and open SIGIL from Start, or extract the portable ZIP and run Portable.cmd. Both are unsigned. SmartScreen may display a warning.
-          - **Linux x64** — Use the DEB, AppImage or RPM. Make the AppImage executable before launching. The DEB received an install, X11 launch and removal test. RPM checks covered contents and digest only.
-          - **macOS** — The macOS runner was cancelled. This release contains no Mac download.
-
-          Compare SHA-256 with the matching platform manifest. Checksums are not publisher signatures. Optional tools require separate installation and workspace trust.
-
-          [Download guide](https://sigil-editor.vercel.app/guide.html#install) · [Build and test evidence](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52053289424) · [Known gaps](https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/FEATURE_MATRIX.md)
-          NOTES
-          gh release create v0.1.0-dev.1 dist/* --target "$SOURCE" --prerelease --title 'SIGIL 0.1.0-dev.1 · Windows and Linux preview' --notes-file notes.md
+          jq -r .body release.json | sed '/^- \*\*macOS\*\*/c\- **macOS Apple Silicon** — The DMG is ad hoc signed without Apple notarization. Gatekeeper may block it. The [macOS runner](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52083205535) verified the signature, mounted the image and ran the executable with --version. Interactive Mac editing and Intel builds remain unverified.' > notes.md
+          grep -q 'macOS Apple Silicon' notes.md
+          gh release edit "$TAG" --title 'SIGIL 0.1.0-dev.1 · Windows, macOS and Linux preview' --notes-file notes.md
