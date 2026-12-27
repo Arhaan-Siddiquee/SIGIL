@@ -190,3 +190,56 @@ fn apple_platforms() {
     let out = run(root, Swift, &picker, "Build");
     assert!(out.contains("BUILD SUCCEEDED"));
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "run validation/apple/run.sh on a Mac with an iOS simulator runtime"]
+fn ios_application() {
+    let root = PathBuf::from(env::var_os("SIGIL_TEST_APP").expect("Use validation/apple/run.sh"));
+    let mut picker = Picker::default();
+    picker.reset();
+    picker.device = env::var("SIGIL_TEST_SIMULATOR").expect("Need a disposable iPhone simulator");
+    assert!(
+        regex::Regex::new(r"^[A-Fa-f0-9-]{36}$")
+            .unwrap()
+            .is_match(&picker.device)
+    );
+    picker.scheme = "SigilProbe".into();
+    picker.app = root
+        .join("Products/SigilProbe.app")
+        .to_string_lossy()
+        .into_owned();
+    picker.bundle = "org.example.SigilProbe".into();
+    let action = |name: &str| run(&root, Apple, &picker, name);
+    assert!(action("Schemes / targets").contains(&picker.scheme));
+    assert!(action("Build").contains("BUILD SUCCEEDED"));
+    assert!(Path::new(&picker.app).is_dir());
+    action("Start simulator");
+    let simctl = |args: &[&str]| {
+        let mut step = Step::new(&root, "xcrun", args);
+        step.timeout = Some(Duration::from_secs(240));
+        let bytes = step.capture(&Cancel::default()).unwrap();
+        String::from_utf8(bytes).unwrap().trim().to_owned()
+    };
+    simctl(&["simctl", "bootstatus", &picker.device]);
+    action("Install app");
+    let launch = action("Launch");
+    assert!(launch.contains(&picker.bundle), "{launch}");
+    let container = simctl(&[
+        "simctl",
+        "get_app_container",
+        &picker.device,
+        &picker.bundle,
+        "data",
+    ]);
+    let marker = Path::new(&container).join("Documents/ready.txt");
+    for _ in 0..240 {
+        if marker.is_file() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    assert_eq!(fs::read_to_string(marker).unwrap(), "view appeared");
+    action("Stop simulator");
+    println!("Verified app launch and SwiftUI onAppear inside iOS Simulator.");
+}

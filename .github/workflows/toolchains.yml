@@ -8,6 +8,7 @@ on:
       - '.github/workflows/toolchains.yml'
       - 'crates/workbench/src/packs/**'
       - 'crates/language/src/live.rs'
+      - 'validation/apple/**'
 permissions:
   contents: read
 concurrency:
@@ -74,3 +75,7 @@ jobs:
           rustup default stable
           xcodebuild -version
           cargo test --locked -p editor-workbench --lib packs::integration::apple_platforms -- --exact --ignored --nocapture
+      - name: Build, install and launch a SwiftUI app on a new simulator
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          bash validation/apple/run.sh

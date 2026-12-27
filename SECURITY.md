@@ -24,3 +24,7 @@ Website | Vercel static hosting, public GitHub release discovery and GitHub-host
 Compare each package against the published SHA-256 and inspect the corresponding software bill of materials. Checksums detect accidental changes but do not authenticate the publisher. Windows and Linux artifacts are unsigned. The macOS build path uses an ad hoc signature unless owner credentials are supplied. No automated updater is enabled. Manual upgrades require a verified download and backup.
 
 The Linux offline smoke test observes dynamically linked connect, sendto and sendmsg and permits local display transport. It does not cover direct syscalls or all third-party libraries. Untrusted native grammar isolation, comprehensive log redaction, package signing, reproducible builds and rollback remain open. See [the ledger](FEATURE_MATRIX.md).
+
+## Linux accessibility dependency
+
+The Linux packages for dev.1 and dev.2 use upstream zbus 5.19.0. A local D-Bus peer can interrupt message processing in affected versions. Consult [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). The dev.3 source contains a [compatibility backport](vendor/README.md) and tests. Windows and Apple Silicon dev.2 software inventories do not contain zbus. Use only published packages from the [release page](https://github.com/Arhaan-Siddiquee/SIGIL/releases).

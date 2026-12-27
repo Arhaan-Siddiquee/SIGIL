@@ -8,3 +8,4 @@
 - Wasmi currently runs import-free core modules with fixed limits. Do not advertise general WASI, arbitrary UI plugins or a Lua sandbox. Data, HTTP and test forms use purpose-specific host drivers.
 - Ship unsigned development builds through GitHub Releases only after policy and per-target tests. Distribute the static site on the owner's Vercel Hobby project. No desktop login, usage analytics, central database or first-party inference service.
 - The initial services build failed Cargo audit on libsqlite3-sys 0.35.0. Upgrade rusqlite to 0.44.0 and libsqlite3-sys to 0.41.0. Register the SQLite progress and authorization hooks with checked results. The follow-up policy job passed.
+- Keep AccessKit on Linux and backport the D-Bus extension header handling to the 5.19 API. Both the locked and newly available AccessKit Unix adapters depend on major version 5. Review [the source delta and integrity checks](vendor/README.md) on each release.

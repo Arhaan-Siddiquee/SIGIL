@@ -1,0 +1,19 @@
+name: SigilProbe
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  SigilProbe:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.example.SigilProbe
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        SWIFT_VERSION: "5.0"
+        CONFIGURATION_BUILD_DIR: "$(PROJECT_DIR)/Products"
+    scheme:
+      gatherCoverageData: false

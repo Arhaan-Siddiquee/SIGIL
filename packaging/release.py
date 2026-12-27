@@ -94,12 +94,15 @@ def inventory(metadata, host, out):
     texts = {}
     for ident in keys:
         p = packages[ident]
-        if not p["source"]:
-            continue
         base = Path(p["manifest_path"]).parent
+        local_patch = base.resolve().is_relative_to((ROOT / "vendor").resolve())
+        if not p["source"] and not local_patch:
+            continue
         label = f"{p['name']} {p['version']}"
+        origin = (f"{REPO}/tree/v{VERSION}/vendor/{p['name']}" if local_patch else
+                  f"https://crates.io/crates/{p['name']}/{p['version']}")
         notices.append(f"{label} | {p['license'] or 'see included license'} | "
-                       f"https://crates.io/crates/{p['name']}/{p['version']}")
+                       f"{origin}")
         files = {x for x in base.iterdir() if x.name.upper().startswith(
             ("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT", "UNLICENSE"))}
         if p["license_file"]:

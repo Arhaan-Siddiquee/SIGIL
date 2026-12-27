@@ -40,3 +40,9 @@ Default threads | 149.311 | 590.858 | 1471.332
 LP_NUM_THREADS=2 | 114.208 | 272.566 | 468.651
 
 Both runs miss the responsiveness goal on this setup. The second run explored CPU contention. Two runs on shared virtual hardware cannot establish a causal speedup. Do not force this setting on users. Repeat on hardware with independent input and presentation timestamps.
+
+## 0.1.0-dev.2 follow-up
+
+The same local X11 launch harness, build profile and virtual hardware gave 570.25, 1697.88, 675.23, 602.96 and 1284.68 ms. The median time to the first visible window was 675.23 ms. Median RSS was 88,332 KiB (86.3 MiB). The five 5-second idle samples measured 0%, 0%, 0%, 0% and 0.199% of one core. There were zero sampled child processes. Median visibility was 37.76 ms slower than the first run. Two of five launches took over a second. The median after the first launch was 979.955 ms. Shared VM scheduling and overlapping browser testing prevent attributing these differences to a specific change. Startup targets remain open.
+
+The downloaded x64 DEB opened a 3 GiB + 9 byte sparse text file and found a marker at byte 262,144. The desktop test checked page content using OCR and verified unchanged inode, length and modification time after an attempted edit and save. Peak RSS from /proc was 94,604 KiB locally and 167,504 KiB in the hosted Ubuntu 24.04 test. These measurements include rendering and process overhead. See `scripts/x11-large.py` and [run 52128144460](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52128144460). This workload reads a small fraction of the sparse file.

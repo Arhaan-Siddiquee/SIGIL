@@ -1,0 +1,8 @@
+# Linux D-Bus compatibility source
+
+AccessKit's Unix adapter and AT-SPI use the 5.x API of zbus. The current desktop graph cannot resolve the upstream fix for [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) in 6.9.0 directly. SIGIL keeps the accessibility interface and applies a focused backport to the last 5.x library. This is a locally maintained patch.
+
+- The upstream [5.19.0 library](https://crates.io/crates/zbus/5.19.0) retains its name, MIT license and attribution. Only the library sources, manifest, README and license are included. The manifest drops external test, example and benchmark targets and adds the local build suffix.
+- The [patch](zbus.patch) ignores unknown extension fields, keeps field code zero invalid and decodes only recognized flags. See the [upstream correction](https://github.com/z-galaxy/zbus/pull/2251). SIGIL tests valid extensions using in-memory serialization without a live bus.
+- Run `cargo audit --file Cargo.lock`, then `python3 scripts/verify-dbus.py` and `cargo test --locked -p sigil-editor --test dbus` on Linux. Cargo treats the local crate as a path dependency. The second check verifies the original registry archive checksum, reapplies the patch to temporary sources, compares every source file and separately scans the original identity. The original finding is expected on that second scan. Any other vulnerability fails the check.
+- Remove this source, the patch declaration, the separate origin audit and the test-only version constraint when both AT-SPI and AccessKit resolve a fixed upstream version. Keep the regression tests when updating the API.

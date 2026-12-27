@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.3 · Linux accessibility reliability
+
+- The Linux D-Bus transport accepts forward-compatible header fields and flags. This addresses the service interruption described in RUSTSEC-2026-0724 through a local backport. See [security notes](SECURITY.md).
+- Source integrity checks compare the patched library to its registry origin. The license and local version appear in Linux release notices and inventory.
+- Added a SwiftUI simulator workflow check for Apple machines with Xcode and an installed simulator runtime.
+
 ## 0.1.0-dev.2 · Recovery and installation
 
 - Enable **Keep undo after saving** to reopen a saved file with its undo branches. This is off by default. Earlier text stays in the local profile. Changed files on disk take priority over history.

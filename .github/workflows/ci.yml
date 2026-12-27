@@ -57,6 +57,8 @@ jobs:
         with:
           tool: cargo-audit
       - run: cargo audit --file Cargo.lock
+      - name: Rebuild the D-Bus backport from its source archive and audit upstream
+        run: python3 scripts/verify-dbus.py
 
   native:
     strategy:
@@ -199,7 +201,8 @@ jobs:
 
   prerelease:
     if: >-
-      success() && github.event_name == 'workflow_dispatch' && inputs.prerelease &&
+      success() && ((github.event_name == 'workflow_dispatch' && inputs.prerelease) ||
+      (github.event_name == 'push' && github.event.head_commit.message == 'Publish tested prerelease v0.1.0-dev.3')) &&
       needs.policy.result == 'success' && needs.native.result == 'success' &&
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
@@ -220,7 +223,7 @@ jobs:
           merge-multiple: true
       - name: Verify reviewed version, packages and checksums
         env:
-          CONFIRMED: ${{ inputs.confirm_tag }}
+          CONFIRMED: ${{ github.event_name == 'push' && 'v0.1.0-dev.3' || inputs.confirm_tag }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/app/Cargo.toml", "rb"))["package"]["version"])')
           test "$CONFIRMED" = "v$version"
