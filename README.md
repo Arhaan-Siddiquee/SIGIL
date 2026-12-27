@@ -4,7 +4,7 @@
 
 SIGIL is an experimental native code editor for local development. Rust, wgpu, winit, egui and COSMIC Text power the desktop shell. The editor can open and save files offline. No account or model is required.
 
-**Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.1/SIGIL-0.1.0-dev.1-windows-x86_64-setup.exe) · [All verified package downloads](https://sigil-editor.vercel.app/#download). Windows and Linux packages are unsigned. Check the published SHA-256 before installing. Windows Server 2025 and Ubuntu 24.04 received install and launch smoke checks. Apple Silicon CI verified the ad hoc signature, mounted the DMG and ran the executable with --version. The app is not notarized. Detailed interactive tests ran on Debian 13 x64. See [the feature matrix](FEATURE_MATRIX.md) for incomplete workflows and [the test record](PROGRESS.md) for the limits of platform validation. Save backups before trying multi-file operations. The MIT license applies to SIGIL. Dependencies retain their own licenses.
+**Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.2/SIGIL-0.1.0-dev.2-windows-x86_64-setup.exe) · [All verified package downloads](https://sigil-editor.vercel.app/#download). Windows and Linux packages are unsigned. Check the published SHA-256 before installing. Windows Server 2025 and Ubuntu 24.04 received install and launch smoke checks. Apple Silicon CI verified the ad hoc signature, mounted the DMG and opened a Swift file in a fresh profile. The app is not notarized. Detailed interactive tests ran on Debian 13 x64. See [the feature matrix](FEATURE_MATRIX.md) for incomplete workflows and [the test record](PROGRESS.md) for the limits of platform validation. Save backups before trying multi-file operations. The MIT license applies to SIGIL. Dependencies retain their own licenses.
 
 ## Run
 
@@ -22,7 +22,7 @@ The status at top right begins **Restricted**. Only grant session trust to a pro
 
 ## Settings and data
 
-Use Settings or the Edit settings TOML command. SIGIL_HOME selects a portable configuration folder. Otherwise the app uses the OS configuration directory under sigil. Recovery snapshots can contain private source. Use File → Restore after a crash. The optional Agents panel can be compiled out with `--no-default-features` on the editor package.
+Use Settings or the Edit settings TOML command. SIGIL_HOME selects a portable configuration folder. Otherwise the app uses the OS configuration directory under sigil. Recovery snapshots can contain private source. Enable **Keep undo after saving** to remember previous revisions between launches. This stores text under the local profile’s undo folder and defaults to off. Use File → Restore after a crash. The optional Agents panel can be compiled out with `--no-default-features` on the editor package.
 
 ## Development
 

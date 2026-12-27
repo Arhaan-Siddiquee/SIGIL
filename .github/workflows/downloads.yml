@@ -1,0 +1,51 @@
+name: Published desktop downloads
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'website/releases.js'
+      - 'scripts/verify-release.py'
+      - 'scripts/x11-large.py'
+      - 'scripts/x11-workflow.py'
+      - 'packaging/smoke-wayland.sh'
+      - 'packaging/smoke-fedora.sh'
+      - '.github/workflows/downloads.yml'
+permissions:
+  contents: read
+jobs:
+  published:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download public files and check the pinned website manifest
+        id: public
+        run: |
+          tag=$(python3 -c 'import json,pathlib; print(json.loads(pathlib.Path("website/releases.js").read_text().strip().removeprefix("window.sigilRelease = ").removesuffix(";"))["tag_name"])')
+          python3 scripts/verify-release.py "$tag" --pin
+          git diff --exit-code -- website/releases.js
+          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
+      - name: Install public DEB and test native Wayland surface
+        id: deb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ./dist/public/*linux-x86_64.deb weston mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool imagemagick tesseract-ocr tesseract-ocr-eng libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2
+          test "$(sigil-editor --version)" = "SIGIL $VERSION"
+          bash packaging/smoke-wayland.sh
+      - name: Exercise large file and keyboard workflows on X11
+        if: always() && steps.public.outcome == 'success' && !cancelled()
+        run: |
+          xvfb-run -a -s '-screen 0 1400x900x24' python3 scripts/x11-large.py /usr/bin/sigil-editor
+          xvfb-run -a -s '-screen 0 1400x900x24' python3 scripts/x11-workflow.py /usr/bin/sigil-editor
+      - name: Install and remove public RPM in Fedora 44
+        if: always() && steps.public.outcome == 'success' && !cancelled()
+        run: |
+          docker run --rm -i -e VERSION --mount "type=bind,src=$PWD/dist/public,dst=/packages,readonly" \
+            registry.fedoraproject.org/fedora@sha256:edabade172976c6dae229b300a1f88edea804bc94e9836edb7304059eb3aa2a5 \
+            bash -s < packaging/smoke-fedora.sh
+      - name: Remove the installed DEB
+        if: always() && steps.public.outcome == 'success'
+        run: sudo apt-get remove -y sigil-editor

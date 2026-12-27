@@ -13,6 +13,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("tag")
 parser.add_argument("--out", type=Path, default=Path("dist/public"))
 parser.add_argument("--pin", action="store_true")
+parser.add_argument("--reuse", action="store_true",
+                    help="Recheck an existing download against the public API before reusing it")
 args = parser.parse_args()
 if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?", args.tag):
     raise SystemExit("Invalid version")
@@ -41,8 +43,12 @@ def verify(item):
         raise ValueError(f"Invalid release asset {name}")
     target = args.out / name
     with tempfile.TemporaryDirectory(dir=args.out) as tmp:
-        path = Path(tmp) / name
-        fetch(item["browser_download_url"], path)
+        cached = (args.reuse and not target.is_symlink() and target.is_file()
+                  and target.stat().st_size == item["size"]
+                  and "sha256:" + checksum(target) == item["digest"])
+        path = target if cached else Path(tmp) / name
+        if not cached:
+            fetch(item["browser_download_url"], path)
         actual = checksum(path)
         if path.stat().st_size != item["size"] or item["digest"] != "sha256:" + actual:
             raise ValueError(f"Incorrect size or digest for {name}")
@@ -50,7 +56,8 @@ def verify(item):
             with zipfile.ZipFile(path) as archive:
                 if archive.testzip() or not {"SIGIL/sigil-editor.exe", "SIGIL/Portable.cmd"} <= set(archive.namelist()):
                     raise ValueError("Portable ZIP failed integrity checks")
-        path.replace(target)
+        if not cached:
+            path.replace(target)
     print("Verified", name, actual, flush=True)
     return name, actual
 
@@ -70,7 +77,7 @@ for manifest in manifests:
     prefix = manifest.removesuffix("-SHA256SUMS.txt")
     for line in (args.out / manifest).read_text().splitlines():
         digest, name = line.split("  ", 1)
-        if not name.startswith(prefix) or name in listed:
+        if not name.startswith((prefix + ".", prefix + "-")) or name in listed:
             raise SystemExit("Invalid manifest entry")
         listed[name] = digest
 if not manifests or listed != {k: v for k, v in files.items() if k not in manifests}:
@@ -80,4 +87,4 @@ if args.pin:
     pin["assets"] = [{k: a[k] for k in ("name", "size", "digest", "browser_download_url")}
                      for a in release["assets"] if not a["name"].endswith((".txt", ".json"))]
     Path("website/releases.js").write_text("window.sigilRelease = " + json.dumps(pin, indent=2) + ";\n")
-print(f"{len(files)} public downloads verified against the API and {len(manifests)} platform manifests.")
+print(f"{len(files)} public assets verified against the API and {len(manifests)} platform manifests.")
