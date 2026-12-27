@@ -125,11 +125,30 @@ fn android_debug() {
         ),
         (
             "gradle.properties",
-            "android.builder.sdkDownload=false\norg.gradle.daemon=false\norg.gradle.workers.max=2\n",
+            "android.builder.sdkDownload=false\nandroid.useAndroidX=true\norg.gradle.daemon=false\norg.gradle.workers.max=2\n",
         ),
         (
             "app/build.gradle",
-            "plugins { id 'com.android.application' version '8.9.2' }\nandroid { namespace 'org.example.sigilcheck'; compileSdk 35; defaultConfig { applicationId 'org.example.sigilcheck'; minSdk 24; targetSdk 35; versionCode 1; versionName '1.0' } }\n",
+            r#"plugins { id 'com.android.application' version '8.9.2' }
+android {
+    namespace 'org.example.sigilcheck'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.example.sigilcheck'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+}
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+}
+"#,
         ),
         (
             "app/src/main/AndroidManifest.xml",
@@ -137,7 +156,46 @@ fn android_debug() {
         ),
         (
             "app/src/main/java/org/example/sigilcheck/Main.java",
-            "package org.example.sigilcheck;\npublic class Main extends android.app.Activity { public void onCreate(android.os.Bundle s) { super.onCreate(s); android.widget.TextView v = new android.widget.TextView(this); v.setText(String.valueOf(6*7)); setContentView(v); } }\n",
+            r#"package org.example.sigilcheck;
+public class Main extends android.app.Activity {
+    public void onCreate(android.os.Bundle state) {
+        super.onCreate(state);
+        android.widget.TextView v = new android.widget.TextView(this);
+        v.setText(Calculator.value());
+        setContentView(v);
+        android.util.Log.i("SigilProbe", "Created " + v.getText());
+    }
+}
+"#,
+        ),
+        (
+            "app/src/main/java/org/example/sigilcheck/Calculator.java",
+            "package org.example.sigilcheck; public class Calculator { static String value() { return String.valueOf(6*7); } }",
+        ),
+        (
+            "app/src/test/java/org/example/sigilcheck/CalculatorTest.java",
+            "package org.example.sigilcheck; public class CalculatorTest { @org.junit.Test public void result() { org.junit.Assert.assertEquals(\"42\", Calculator.value()); } }",
+        ),
+        (
+            "app/src/androidTest/java/org/example/sigilcheck/ViewTest.java",
+            r#"package org.example.sigilcheck;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import android.view.ViewGroup;
+import android.widget.TextView;
+@org.junit.runner.RunWith(AndroidJUnit4.class)
+public class ViewTest {
+    @org.junit.Test public void launches() {
+        try (ActivityScenario<Main> scenario = ActivityScenario.launch(Main.class)) {
+            scenario.onActivity(a -> {
+                ViewGroup container = a.findViewById(android.R.id.content);
+                TextView text = (TextView)container.getChildAt(0);
+                org.junit.Assert.assertEquals("42", text.getText().toString());
+            });
+        }
+    }
+}
+"#,
         ),
     ]);
     let mut picker = Picker::default();
@@ -153,6 +211,78 @@ fn android_debug() {
         assert!(fs::read(&file).unwrap().starts_with(b"PK"));
         println!("{label} generated {} bytes", file.metadata().unwrap().len());
     }
+    run(root, Android, &picker, "Unit tests");
+    let report = root.join(
+        "app/build/test-results/testDebugUnitTest/TEST-org.example.sigilcheck.CalculatorTest.xml",
+    );
+    assert!(
+        fs::read_to_string(report)
+            .unwrap()
+            .contains(r#"name="result""#)
+    );
+    println!("Verified the Android module's JVM unit test report.");
+    if let Ok(name) = env::var("SIGIL_TEST_AVD") {
+        android_emulator(root, picker, &name);
+    }
+}
+
+fn android_emulator(root: &Path, mut picker: Picker, name: &str) {
+    assert_eq!(env::var("SIGIL_RUNNER").as_deref(), Ok("github-hosted"));
+    assert!(name.starts_with("Sigil_"));
+    picker.device = "emulator-5580".into();
+    picker.apk = "app/build/outputs/apk/debug/app-debug.apk".into();
+    picker.activity = "org.example.sigilcheck/.Main".into();
+    let adb = |args: &[&str]| {
+        let mut command = vec!["-s", picker.device.as_str()];
+        command.extend_from_slice(args);
+        let mut step = Step::new(root, "adb", &command);
+        step.timeout = Some(Duration::from_secs(30));
+        String::from_utf8(step.capture(&Cancel::default()).unwrap()).unwrap()
+    };
+    let action = |label| run(root, Android, &picker, label);
+    assert_eq!(adb(&["emu", "avd", "name"]).lines().next(), Some(name));
+    assert!(action("AVDs").lines().any(|line| line == name));
+    let devices = action("Devices");
+    let connected: Vec<_> = devices.lines().skip(1).filter(|s| !s.is_empty()).collect();
+    assert_eq!(connected.len(), 1, "{devices}");
+    assert!(connected[0].starts_with(&picker.device));
+    assert!(action("Install APK").contains("Success"));
+    let launched = action("Launch");
+    assert!(launched.contains("Starting: Intent"), "{launched}");
+    let mut displayed = false;
+    for _ in 0..8 {
+        let layout = "/data/local/tmp/sigil-window.xml";
+        adb(&["shell", "uiautomator", "dump", layout]);
+        let xml = adb(&["exec-out", "cat", layout]);
+        if xml.contains(r#"package="org.example.sigilcheck""#) && xml.contains(r#"text="42""#) {
+            displayed = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    assert!(displayed, "Expected application text did not appear");
+    let logs = adb(&["logcat", "-d", "-s", "SigilProbe:I"]);
+    assert!(logs.contains("Created 42"));
+    println!("Verified installation, activity launch, UI text and Logcat on {name}.");
+    let instrumentation = action("Instrumentation");
+    assert!(
+        instrumentation.contains("BUILD SUCCESSFUL"),
+        "{instrumentation}"
+    );
+    let reports = root.join("app/build/outputs/androidTest-results/connected");
+    assert!(
+        ignore::WalkBuilder::new(reports)
+            .standard_filters(false)
+            .build()
+            .flatten()
+            .any(|entry| {
+                entry.path().extension().is_some_and(|ext| ext == "xml")
+                    && fs::read_to_string(entry.path())
+                        .is_ok_and(|s| s.contains("ViewTest") && s.contains("launches"))
+            })
+    );
+    println!("Verified Android instrumentation test report.");
+    action("Stop emulator");
 }
 
 #[cfg(target_os = "macos")]

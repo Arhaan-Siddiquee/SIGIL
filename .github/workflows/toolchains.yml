@@ -9,6 +9,7 @@ on:
       - 'crates/workbench/src/packs/**'
       - 'crates/language/src/live.rs'
       - 'validation/apple/**'
+      - 'validation/android/**'
 permissions:
   contents: read
 concurrency:
@@ -39,7 +40,11 @@ jobs:
 
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [packages, emulator]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -58,10 +63,19 @@ jobs:
           unzip -q gradle.zip
           echo "$RUNNER_TEMP/gradle-8.11.1/bin" >> "$GITHUB_PATH"
       - name: Build APK and AAB via SIGIL without installing SDK packages
+        if: matrix.check == 'packages'
         run: |
           rustup default stable
           gradle --version
           cargo test --locked -p editor-workbench --lib packs::integration::android_debug -- --exact --ignored --nocapture
+
+      - name: Install, launch, inspect and instrument an Android activity on a new emulator
+        if: matrix.check == 'emulator'
+        env:
+          SIGIL_RUNNER: ${{ runner.environment }}
+        run: |
+          rustup default stable
+          bash validation/android/run.sh
 
   swift:
     runs-on: macos-15
