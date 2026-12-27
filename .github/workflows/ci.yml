@@ -124,6 +124,28 @@ jobs:
           if ($setup.ExitCode -ne 0) { throw 'Installer failed' }
           $app = Join-Path $dest sigil-editor.exe
           if ((Get-FileHash $app).Hash -ne (Get-FileHash target\release\sigil-editor.exe).Hash) { throw 'Installed binary mismatch' }
+          $portable = Join-Path $env:RUNNER_TEMP zipcheck
+          Expand-Archive (Get-ChildItem 'dist\*-portable.zip').FullName -DestinationPath $portable
+          if ((Get-FileHash "$portable\SIGIL\sigil-editor.exe").Hash -ne (Get-FileHash $app).Hash) { throw 'Portable binary mismatch' }
+          $probe = Start-Process "$portable\SIGIL\sigil-editor.exe" -ArgumentList '--version' -Wait -PassThru
+          if ($probe.ExitCode -ne 0) { throw 'Portable application failed to start' }
+          $env:SIGIL_HOME = Join-Path $env:RUNNER_TEMP ProfileCheck
+          $editor = Start-Process $app -ArgumentList '--new-window' -PassThru
+          try {
+            for ($i = 0; $i -lt 100; $i++) {
+              Start-Sleep -Milliseconds 200
+              $editor.Refresh()
+              if ($editor.HasExited) { throw "Installed app exited at launch ($($editor.ExitCode))" }
+              if ($editor.MainWindowHandle -ne 0 -and $editor.Responding) { break }
+            }
+            if ($editor.MainWindowHandle -eq 0 -or !$editor.Responding) { throw 'No responsive SIGIL window' }
+            Write-Output "Installed application opened window $($editor.MainWindowTitle)"
+          } finally {
+            if (!$editor.HasExited) {
+              $null = $editor.CloseMainWindow()
+              if (!$editor.WaitForExit(5000)) { $editor.Kill() }
+            }
+          }
           $exit = Start-Process (Join-Path $dest unins000.exe) -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if (($exit.ExitCode -ne 0) -or (Test-Path $app)) { throw 'Uninstall check failed' }
       - name: macOS disk image smoke test

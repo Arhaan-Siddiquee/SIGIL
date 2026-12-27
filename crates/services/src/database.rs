@@ -81,7 +81,7 @@ fn sqlite(req: &Request, sql: &str, write: bool, stop: &Arc<AtomicBool>) -> Resu
     } else {
         OpenFlags::SQLITE_OPEN_READ_ONLY
     };
-    let db = Connection::open_with_flags(path, flags | OpenFlags::SQLITE_OPEN_NO_MUTEX)
+    let mut db = Connection::open_with_flags(path, flags | OpenFlags::SQLITE_OPEN_NO_MUTEX)
         .map_err(stringify)?;
     db.busy_timeout(Duration::from_millis(500))
         .map_err(stringify)?;
@@ -102,7 +102,8 @@ fn sqlite(req: &Request, sql: &str, write: bool, stop: &Arc<AtomicBool>) -> Resu
         Some(move || {
             cancelled.load(Ordering::Acquire) || start.elapsed() > Duration::from_secs(15)
         }),
-    );
+    )
+    .map_err(stringify)?;
     db.authorizer(Some(|ctx: AuthContext<'_>| match ctx.action {
         AuthAction::Attach { .. }
         | AuthAction::Detach { .. }
@@ -115,7 +116,8 @@ fn sqlite(req: &Request, sql: &str, write: bool, stop: &Arc<AtomicBool>) -> Resu
             Decision::Deny
         }
         _ => Decision::Allow,
-    }));
+    }))
+    .map_err(stringify)?;
     if write {
         let tx = db.unchecked_transaction().map_err(stringify)?;
         let changed = tx.execute(sql, []).map_err(stringify)?;
@@ -132,7 +134,7 @@ fn sqlite(req: &Request, sql: &str, write: bool, stop: &Arc<AtomicBool>) -> Resu
     if !stmt.readonly() {
         return Err("Read mode cannot change this database".into());
     }
-    let columns: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let columns: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
     let mut cursor = stmt.query([]).map_err(stringify)?;
     let mut out = Output {
         columns,
