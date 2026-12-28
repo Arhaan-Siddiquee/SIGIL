@@ -33,6 +33,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$BASE"
+          gh api "repos/$GH_REPO/compare/$BASE...$GITHUB_SHA" > changes.json
+          jq -e --arg base "$BASE" '.merge_base_commit.sha==$base and [.files[].filename]==[".github/workflows/downloads.yml"]' changes.json
           gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
           jq -e --arg sha "$BASE" '.head_sha==$sha and .head_branch=="main" and .event=="push" and .path==".github/workflows/ci.yml" and .head_repository.full_name=="Arhaan-Siddiquee/SIGIL"' run.json
           gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/1/jobs?per_page=100" > jobs.json
@@ -76,9 +78,9 @@ jobs:
           - **Linux x64 and ARM64** · Select the matching DEB, RPM or AppImage. Unsigned builds. The DEB passed install, X11 editing and uninstall checks.
           - **macOS** · Download the DMG matching your processor. The Intel build passed a mounted application launch test. These are ad hoc signatures without Apple notarization. Apple Silicon users can use [the tested dev.3 image](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.3/SIGIL-0.1.0-dev.3-macos-aarch64.dmg) if an updated image is unavailable.
 
-          Check the SHA-256 for your platform before installing. [Guide](https://sigil-editor.vercel.app/guide.html#install) · [Source and tests](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52168023602) · [Current limitations](https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/FEATURE_MATRIX.md)
+          Binaries were built from 5818d5c. The release tag changes only the publication workflow. Check the SHA-256 for your platform before installing. [Guide](https://sigil-editor.vercel.app/guide.html#install) · [Source and tests](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52168023602) · [Current limitations](https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/FEATURE_MATRIX.md)
           NOTES
-          gh release create "$TAG" dist/* --target "$BASE" --prerelease --title 'SIGIL 0.1.0-dev.4 · Nested editor panes' --notes-file notes.md
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title 'SIGIL 0.1.0-dev.4 · Nested editor panes' --notes-file notes.md
       - name: Download published files, check inventory graphs, and print verified manifest
         run: |
           set -euo pipefail
