@@ -1027,6 +1027,11 @@ impl App {
 
 impl App {
     fn prompt(&mut self, ctx: &Context) {
+        if self.modal.browser.is_some() {
+            self.browser_view(ctx);
+            return;
+        }
+        let mut browse = false;
         let kind = self.modal.kind.clone();
         let confirm = match kind.as_str() {
             "Workspace trust" => Some(if self.trusted {
@@ -1097,6 +1102,9 @@ impl App {
                 return
             }
             if matches!(kind.as_str(),"Open folder"|"Open path"|"New file"|"Move"|"Copy"|"New directory"|"Save as"|"Import settings"|"Export settings"){ui.weak(format!("Absolute path or relative to {}",if root.as_os_str().is_empty(){"launch directory".into()}else{root.display().to_string()}));}
+            if matches!(kind.as_str(),"Open path"|"Open folder"|"Save as"){
+                browse=ui.button("Browse…  Alt+B").clicked()||ctx.input_mut(|i|i.consume_key(Modifiers::ALT,Key::B));
+            }
             if kind=="Export settings"{ui.label("Copy the saved settings TOML, including comments and folder paths, to a new file. Keep it private.");}
             if kind=="Pipe"{ui.label("Run this shell command once per selection. Review it before execution. Timeout 15 seconds.");}
             let input=ui.add(TextEdit::singleline(&mut self.modal.input).desired_width(f32::INFINITY).hint_text(if list{"Type to filter"}else{"Enter a value"}));
@@ -1133,6 +1141,8 @@ impl App {
         if escape || dismiss {
             self.modal = Default::default();
             self.focus()
+        } else if browse {
+            self.browse(root)
         } else if let Some(path) = restore {
             self.modal = Default::default();
             self.recover(path)

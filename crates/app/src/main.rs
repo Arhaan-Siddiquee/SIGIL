@@ -8,6 +8,7 @@ mod diagnostics;
 mod interface;
 mod keys;
 mod panes;
+mod picker;
 mod storage;
 use brand::{NAME, VERSION};
 use config::Settings;
@@ -35,6 +36,7 @@ fn stamp() -> u64 {
 }
 #[derive(Default)]
 struct Prompt {
+    browser: Option<picker::Browser>,
     kind: String,
     input: String,
     fresh: bool,

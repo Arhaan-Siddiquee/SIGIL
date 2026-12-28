@@ -2,6 +2,8 @@
 
 Press F1 for the keyboard guide and Ctrl+Shift+P for commands. Command replaces Ctrl for standard application bindings on macOS. Alt-click adds cursors, Alt-drag selects a rectangle, Ctrl+D adds the next match and Ctrl+U undoes a selection change. Switch between Standard, Vim and Select via the status bar.
 
+In dev.6, press Alt+B in Open path, Open folder or Save as to browse. Type to filter, use the arrow keys and Enter to explore a folder and Alt+Up for the parent. Choose Ctrl+Enter to use the current directory in Open folder or Save as. Escape returns to path entry. Dotfiles are hidden until you check Dotfiles or start your filter with a dot. Scans stop at 4,096 entries and omit linked and special files.
+
 In dev.6, enable an installed selection transform and look for `Extension / Name` in the palette or shortcut editor. `Run profile script` reads transform.lua again for each explicit invocation in a trusted workspace. See the [example bindings](EXTENSIONS.md).
 
 The following modal commands are a subset. The key interpreter is in crates/app/src/keys.rs. Use `cargo test -p sigil-editor keys::tests` to run its compatibility fixtures.
