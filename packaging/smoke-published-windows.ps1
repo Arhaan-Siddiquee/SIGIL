@@ -72,9 +72,14 @@ public static class EditorWindow {
     }
 }
 '@
-function Send-EditorKeys($process, [string]$keys) {
+function Get-ForegroundProcess {
+    $ownerId = [EditorWindow]::Owner([EditorWindow]::GetForegroundWindow())
+    return (Get-Process -Id $ownerId -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty ProcessName)
+}
+function Send-EditorKeys($process, [string]$keys, [switch]$FirstKey) {
     $process.Refresh()
     $window = $process.MainWindowHandle
+    $clicked = $false
     if ($process.HasExited -or !$window) { throw 'Editor window closed' }
     # The hosted desktop can still be handing focus back from Setup. Only send
     # keys when our own process has the active window on this Windows session.
@@ -93,13 +98,23 @@ function Send-EditorKeys($process, [string]$keys) {
         Start-Sleep -Milliseconds 400
     }
     if ([EditorWindow]::GetForegroundWindow() -ne $window) {
-        $ownerId = [EditorWindow]::Owner([EditorWindow]::GetForegroundWindow())
-        $ownerName = (Get-Process -Id $ownerId -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty ProcessName)
+        $ownerName = Get-ForegroundProcess
+        # Some hosted ARM images present the OS welcome screen before we
+        # even launch the editor. Never interact with or dismiss it.
+        if ($FirstKey -and $cpu -eq 'aarch64' -and $script:initialOwner -eq 'WWAHost' -and
+            $ownerName -eq 'WWAHost' -and !$clicked -and $process.Responding) {
+            $script:blocked++
+            $reason = "Keyboard check BLOCKED for $($process.Path) by the pre-existing Windows welcome host."
+            Write-Host "::warning::$reason"
+            Add-Content $env:GITHUB_STEP_SUMMARY $reason
+            return $false
+        }
         Write-Host "Foreground process: $ownerName. SIGIL window: $($process.MainWindowTitle)"
         throw "Editor never became active. Desktop session $($process.SessionId), editor $window, foreground $([EditorWindow]::GetForegroundWindow())"
     }
     [System.Windows.Forms.SendKeys]::SendWait($keys)
     Start-Sleep -Milliseconds 450
+    return $true
 }
 function Confirm-Contents([string]$path, [string]$expected) {
     for ($i=0; $i -lt 80; $i++) {
@@ -142,12 +157,13 @@ function Test-Editing([string]$folder, [switch]$Portable) {
         }
         if ($i -ge 150) { throw "$name did not open the expected file and profile" }
         Start-Sleep -Seconds 1
-        Send-EditorKeys $editor '^a'
-        Send-EditorKeys $editor 'x'
-        Send-EditorKeys $editor '^s'
+        Write-Host "$name opened the requested file in its own profile and responds."
+        if (!(Send-EditorKeys $editor '^a' -FirstKey)) { return }
+        $null = Send-EditorKeys $editor 'x'
+        $null = Send-EditorKeys $editor '^s'
         Confirm-Contents $file 'x'
-        Send-EditorKeys $editor '^z'
-        Send-EditorKeys $editor '^s'
+        $null = Send-EditorKeys $editor '^z'
+        $null = Send-EditorKeys $editor '^s'
         Confirm-Contents $file $original
         Write-Host "$name passed open, select all, replace, save, undo and resave."
     } finally {
@@ -157,6 +173,9 @@ function Test-Editing([string]$folder, [switch]$Portable) {
         }
     }
 }
+$script:initialOwner = Get-ForegroundProcess
+$script:blocked = 0
+Write-Host "Foreground process before setup: $script:initialOwner"
 $setup = Receive-Preview 'setup.exe'
 $archive = Receive-Preview 'portable.zip'
 $dest = Join-Path $work 'installed build'
@@ -175,4 +194,10 @@ try {
     $uninstall = Start-Process (Join-Path $dest unins000.exe) -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
     if ($uninstall.ExitCode -or (Test-Path $app)) { throw 'Uninstall failed' }
     & "$PSScriptRoot/check-windows.ps1" -App $app -Removed
+}
+
+if ($script:blocked -gt 0) {
+    "keyboard=blocked" >> $env:GITHUB_OUTPUT
+} else {
+    "keyboard=verified" >> $env:GITHUB_OUTPUT
 }

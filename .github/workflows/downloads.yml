@@ -73,8 +73,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install public setup, edit files and undo with installed and portable Windows apps
+      - name: Check public setup, portable launch, desktop availability and uninstall
+        id: desktop
         shell: pwsh
         env:
           SIGIL_RUNNER: ${{ runner.environment }}
         run: ./packaging/smoke-published-windows.ps1
+      - name: Confirm both select, replace, save, undo and resave checks ran
+        if: steps.desktop.outputs.keyboard != 'blocked'
+        shell: pwsh
+        run: |
+          if ('${{ steps.desktop.outputs.keyboard }}' -ne 'verified') { throw 'Missing keyboard test result' }
+          Add-Content $env:GITHUB_STEP_SUMMARY 'Keyboard editing verified in both installed and portable SIGIL.'
