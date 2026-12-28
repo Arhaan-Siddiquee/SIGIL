@@ -66,7 +66,37 @@ struct Diff {
     source: usize,
     text: String,
     lines: Vec<Range<usize>>,
+    hunks: Vec<Hunk>,
+}
+
+// Ranges refer to immutable snapshots captured at review time. The header
+// points into rendered rows only. Never parse displayed source as patch data.
+#[derive(Clone, Debug)]
+struct Hunk {
+    header: usize,
+    before: Range<usize>,
+    after: Range<usize>,
     selected: bool,
+}
+
+impl Diff {
+    fn selected(&self) -> bool {
+        self.hunks.iter().any(|h| h.selected)
+    }
+}
+
+fn approved(file: Source, hunks: Vec<Hunk>) -> Result<Source, String> {
+    if hunks.iter().all(|h| h.selected) {
+        return Ok(file);
+    }
+    let changes = hunks
+        .into_iter()
+        .filter(|h| h.selected)
+        .map(|h| (h.before, file.live.rope().slice(h.after).to_string()))
+        .collect();
+    let mut subset = Source::new(file.original, Vec::new(), None);
+    subset.splice(changes)?;
+    Ok(subset)
 }
 
 fn preview(files: &[Source], cancel: &AtomicBool) -> Result<Vec<Diff>, String> {
@@ -84,22 +114,50 @@ fn preview(files: &[Source], cancel: &AtomicBool) -> Result<Vec<Diff>, String> {
         let changes = similar::TextDiff::configure()
             .timeout(std::time::Duration::from_millis(100))
             .diff_lines(&old, &new);
-        let text = changes.unified_diff().context_radius(2).to_string();
+        let mut text = String::new();
         let mut lines = Vec::new();
-        let mut offset = 0;
-        for line in text.split_inclusive('\n') {
-            total += line.len() + std::mem::size_of::<Range<usize>>();
-            if total > 64 * 1024 * 1024 {
-                return Err("Diff exceeds 64 MiB. Reduce query scope.".into());
+        let mut hunks = Vec::new();
+        for hunk in changes.unified_diff().context_radius(2).iter_hunks() {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("Cancelled".into());
             }
-            lines.push(offset..offset + line.trim_end_matches('\n').len());
-            offset += line.len();
+            if hunks.len() >= 4096 {
+                return Err("Too many hunks. Reduce query scope.".into());
+            }
+            let mut ops = hunk
+                .ops()
+                .iter()
+                .filter(|op| op.tag() != similar::DiffTag::Equal);
+            let first = ops.next().ok_or("Missing hunk changes")?;
+            let last = ops.next_back().unwrap_or(first);
+            let old = file.original.rope();
+            let new = file.live.rope();
+            hunks.push(Hunk {
+                header: lines.len(),
+                before: old.line_to_char(first.old_range().start)
+                    ..old.line_to_char(last.old_range().end),
+                after: new.line_to_char(first.new_range().start)
+                    ..new.line_to_char(last.new_range().end),
+                selected: true,
+            });
+            let mut offset = text.len();
+            use std::fmt::Write;
+            write!(&mut text, "{hunk}").map_err(|e| e.to_string())?;
+            total += std::mem::size_of::<Hunk>();
+            for line in text[offset..].split_inclusive('\n') {
+                total += line.len() + std::mem::size_of::<Range<usize>>();
+                if total > 64 * 1024 * 1024 {
+                    return Err("Diff exceeds 64 MiB. Reduce query scope.".into());
+                }
+                lines.push(offset..offset + line.trim_end_matches('\n').len());
+                offset += line.len();
+            }
         }
         diffs.push(Diff {
             source: i,
             text,
             lines,
-            selected: true,
+            hunks,
         });
     }
     if diffs.is_empty() {
@@ -201,6 +259,36 @@ impl Search {
             Ok(())
         }
     }
+    /// Transfer protocol snapshots without flattening their source mappings.
+    /// Check tabs and the disk again at handoff and again at commit.
+    pub fn review_sources(
+        &mut self,
+        ctx: &Context,
+        root: &Path,
+        files: Arc<Vec<Source>>,
+        dirty: Vec<PathBuf>,
+    ) -> Result<(), String> {
+        self.can_load()?;
+        let workspace = root.to_owned();
+        self.begin(ctx, root, false, move |cancel, _, _| {
+            let root = workspace.canonicalize().map_err(|e| e.to_string())?;
+            for src in files.iter() {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err("Review cancelled".into());
+                }
+                if !src.path().starts_with(&root) {
+                    return Err("Workspace changed".into());
+                }
+                check(src.original(), &dirty)?;
+            }
+            let note = if files.iter().any(Source::dirty) {
+                "Language server edits. Review before writing."
+            } else {
+                "Reference excerpts"
+            };
+            Ok(Event::Loaded(Arc::unwrap_or_clone(files), note.into()))
+        })
+    }
     pub fn propose(
         &mut self,
         ctx: &Context,
@@ -263,8 +351,7 @@ impl Search {
             };
             match msg {
                 Event::Review(diffs) => {
-                    self.note =
-                        "Review files. Unchecked edits will be discarded when you write.".into();
+                    self.note = "Choose files and hunks. Writing discards unchecked edits.".into();
                     self.review = diffs;
                     self.review_file = 0;
                 }
@@ -324,15 +411,19 @@ impl Search {
         let files = self
             .review
             .iter()
-            .filter(|d| d.selected)
-            .map(|d| self.sources[d.source].clone())
+            .filter(|d| d.selected())
+            .map(|d| (self.sources[d.source].clone(), d.hunks.clone()))
             .collect::<Vec<_>>();
         if files.is_empty() {
             return Err("Select at least one file to write".into());
         }
         let dirty = dirty.to_vec();
         self.begin(ctx, root, false, move |_, _, _| {
-            Ok(Event::Saved(commit(&files, &dirty)))
+            let selected = files
+                .into_iter()
+                .map(|(f, h)| approved(f, h))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Event::Saved(commit(&selected, &dirty)))
         })
     }
     fn stage(
@@ -530,7 +621,7 @@ impl Search {
         }
         if !self.review.is_empty() {
             ui.separator();
-            let count = self.review.iter().filter(|d| d.selected).count();
+            let count = self.review.iter().filter(|d| d.selected()).count();
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .add_enabled(
@@ -561,7 +652,17 @@ impl Search {
                             .unwrap_or(src.path())
                             .to_string_lossy();
                         ui.horizontal(|ui| {
-                            ui.checkbox(&mut d.selected, "");
+                            let mut all = d.hunks.iter().all(|h| h.selected);
+                            let partial = !all && d.selected();
+                            if ui
+                                .add(egui::Checkbox::new(&mut all, "").indeterminate(partial))
+                                .on_hover_text("Include all hunks in this file")
+                                .changed()
+                            {
+                                for h in &mut d.hunks {
+                                    h.selected = all;
+                                }
+                            }
                             if ui
                                 .selectable_label(index == self.review_file, path)
                                 .clicked()
@@ -571,14 +672,30 @@ impl Search {
                         });
                     }
                 });
-            let d = &self.review[self.review_file];
-            let row_height = ui.text_style_height(&egui::TextStyle::Monospace);
+            let d = &mut self.review[self.review_file];
+            let row_height = ui
+                .text_style_height(&egui::TextStyle::Monospace)
+                .max(ui.spacing().interact_size.y);
             egui::ScrollArea::both()
                 .id_salt(("diff", self.review_file))
                 .auto_shrink([false, false])
                 .show_rows(ui, row_height, d.lines.len(), |ui, rows| {
-                    for r in &d.lines[rows] {
-                        let line = &d.text[r.clone()];
+                    let mut next = d.hunks.partition_point(|h| h.header < rows.start);
+                    for i in rows {
+                        let line = &d.text[d.lines[i].clone()];
+                        if let Some(h) = d.hunks.get_mut(next)
+                            && h.header == i
+                        {
+                            ui.checkbox(
+                                &mut h.selected,
+                                RichText::new(line)
+                                    .monospace()
+                                    .color(ui.visuals().hyperlink_color),
+                            )
+                            .on_hover_text("Include this hunk when writing the file");
+                            next += 1;
+                            continue;
+                        }
                         let color = match line.as_bytes().first() {
                             Some(b'+') => {
                                 if ui.visuals().dark_mode {
@@ -591,8 +708,11 @@ impl Search {
                             Some(b'@') => ui.visuals().hyperlink_color,
                             _ => ui.visuals().text_color(),
                         };
-                        ui.add(
-                            egui::Label::new(RichText::new(line).color(color).monospace()).extend(),
+                        ui.add_sized(
+                            [ui.available_width(), row_height],
+                            egui::Label::new(RichText::new(line).color(color).monospace())
+                                .halign(egui::Align::Min)
+                                .extend(),
                         );
                     }
                 });
@@ -748,6 +868,50 @@ impl Search {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn approve_any_combination_and_restore_original_bytes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        let path = root.join("review.rs");
+        let keep = "a\nb\nc\nd\ne\nf\ng\n";
+        let old = format!("// 😀\n{keep}remove\n{keep}end");
+        let new = format!("// 😀\n@@ addition\n{keep}{keep}replacement\n");
+        let original = old.replace('\n', "\r\n");
+        std::fs::write(&path, &original).unwrap();
+        for mask in 0..8 {
+            let files = proposals(&root, vec![(path.clone(), old.clone(), new.clone())]).unwrap();
+            let d = preview(&files, &AtomicBool::new(false)).unwrap().remove(0);
+            assert_eq!(d.hunks.len(), 3);
+            let mut hunks = d.hunks;
+            for (i, h) in hunks.iter_mut().enumerate() {
+                assert!(d.text[d.lines[h.header].clone()].starts_with("@@ "));
+                h.selected = mask & (1 << i) != 0;
+            }
+            let expected = format!(
+                "// 😀\n{}{keep}{}{keep}{}",
+                if mask & 1 != 0 { "@@ addition\n" } else { "" },
+                if mask & 2 != 0 { "" } else { "remove\n" },
+                if mask & 4 != 0 {
+                    "replacement\n"
+                } else {
+                    "end"
+                }
+            );
+            let subset = approved(files[0].clone(), hunks).unwrap();
+            assert_eq!(subset.live().rope().to_string(), expected);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+            if mask != 0 {
+                let group = commit(&[subset], &[]).unwrap();
+                assert_eq!(
+                    std::fs::read_to_string(&path).unwrap(),
+                    expected.replace('\n', "\r\n")
+                );
+                group.undo(&[]).unwrap();
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+            }
+        }
+    }
+
     #[test]
     fn text_edit_writes_directly_through_mapping() {
         let mut source = Source::new(

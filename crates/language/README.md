@@ -4,7 +4,7 @@ Open a source file. The **Language** panel exposes the Tree-sitter outline and s
 
 After trusting the workspace, review the executable and JSON argument array in **Launcher**. **Start session** starts a local stdio process. A server, adapter or build launcher runs with your account permissions and can load project code and contact the network. No executable is installed by the editor. Windows users can launch `node.exe` with an absolute JS entry point when a package supplies only a command script.
 
-- **Language** displays server-advertised operations. Review changes before applying them to the open document. Revisions must match. Changes involving other files and server-initiated commands are rejected.
+- **Language** displays server-advertised operations. Review changes before applying them to the open document. Revisions must match. For references, multi-file rename and code actions, choose **Open editable excerpts**. Review the source buffers in Search, edit individual excerpts if needed and choose **Review**. Check each file and hunk before writing. Unchecked changes are discarded on write. Partial renames can break code, so run the project checks after saving. Use the grouped undo before making further changes to those files.
 - **Debug** starts the adapter separately from the program. Toggle breakpoints, review the launch or attach JSON, then choose **Launch** or **Attach**. Use a compiled binary with LLDB. Expressions can run code in the debuggee.
 - **Build** uses an explicitly configured stdio BSP launcher. Inspect discovered targets before starting compile, run or test requests.
 
@@ -61,4 +61,17 @@ done
 
 **Native debug is blocked on this host.** The `native_lldb` case compiled C with GCC 14.2.0 and initialized `/tmp/lldb/usr/lib/llvm-19/bin/lldb-dap` 19.1.7. The first launch failed with `ptrace failed: Operation not permitted`. Rerun on a host permitting native debugging. On a separate GitHub-hosted Ubuntu 24.04 runner, [native_lldb](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52084606361/job/161049080605) passed C and Rust launch, breakpoint, variable, stack, step and continue assertions using LLDB 18. A separate rerun passed HTML, CSS and JSON against vscode-langservers-extracted 4.10.0 and YAML against yaml-language-server 2.0.0. Bash 5.8.1 initially returned no symbols while fetching workspace configuration. A bounded repeat of the actual request passed both original and edited symbol assertions. The separate native_compile_and_handshake case passed with both C and Rust, including standalone execution and LLDB-DAP initialization. To run the entire external suite, install all tools named in `src/live.rs` and use `cargo test -p editor-language --lib live:: -- --ignored`.
 
-Remaining work includes multi-document LSP edits, dynamic grammar installation and native parser fault isolation, full snippet semantics, richer path mapping, broader server and adapter tests, and macOS and Windows validation. Grammar work runs on a thread. A native parser crash can still terminate the application.
+Remaining work includes edits spanning separate roots, dynamic grammar installation and native parser fault isolation, full snippet semantics, richer path mapping, broader server and adapter tests, and macOS and Windows validation. Grammar work runs on a thread. A native parser crash can still terminate the application.
+
+## Language server review checks
+
+SIGIL accepts text edits to existing local files under the active root. The protocol worker resolves UTF-16 ranges against normalized snapshots. Dirty or changed targets, overlapping edits, unknown versions, linked paths, annotated operations, file creation, renaming or deletion and server-initiated writes are refused. Results are limited to 512 files, 4,096 ranges and 32 MiB of source and replacement text with a 2 MiB limit per input. Servers may supply unversioned edits for closed documents. SIGIL checks for disk changes from preview through save. Inspect the proposed text because the server may have indexed an older version.
+
+Run the following cases individually with the server executables on PATH. The two-file test uses TypeScript 5.9.3 and typescript-language-server 6.1.0, compiles the renamed project, and verifies byte-for-byte undo. The other cases used Marksman 2026-12-18, Taplo 0.10.0 and sql-language-server 1.7.1 with vscode-languageserver-protocol 3.17.5. SQL completion uses the server's JSON schema adapter offline.
+
+```sh
+for case in typescript_workspace tsserver marksman taplo sql_completion
+do
+  cargo test --locked -p editor-language --lib "live::$case" -- --ignored --exact || exit 1
+done
+```

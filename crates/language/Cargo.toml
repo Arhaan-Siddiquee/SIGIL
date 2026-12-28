@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+editor-search = { path = "../search" }
 egui = "=0.33.3"
 ropey = { version = "1.6.1", default-features = false, features = ["simd"] }
 serde = { version = "1", features = ["derive"] }

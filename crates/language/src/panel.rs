@@ -470,6 +470,11 @@ fn draw_row(
                 *command = Some((name, args.clone()));
             }
         }
+        if let Some(sources) = &row.workspace
+            && ui.button("Open editable excerpts").clicked()
+        {
+            *action = Some(Action::Review(sources.clone()));
+        }
         if let Some(p) = &row.patch
             && ui.button("Review changes").clicked()
         {

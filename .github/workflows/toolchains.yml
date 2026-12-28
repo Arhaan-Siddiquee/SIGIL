@@ -34,6 +34,11 @@ jobs:
           rustup default stable
           command -v lldb-dap
           cargo test --locked -p editor-language --lib live::native_lldb -- --exact --ignored --nocapture
+      - name: Check real TypeScript references, grouped rename and compiler output
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/ts" typescript@5.9.3 typescript-language-server@6.1.0
+          export PATH="$RUNNER_TEMP/ts/node_modules/.bin:$PATH"
+          cargo test --locked -p editor-language --lib live::typescript_workspace -- --exact --ignored
       - name: Verify Go, Node, npm, Python, shell, CMake, CTest, Make and Ninja
         run: |
           cargo test --locked -p editor-workbench --lib packs::integration:: -- --ignored --skip android_debug

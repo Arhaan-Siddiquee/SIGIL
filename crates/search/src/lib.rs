@@ -5,7 +5,7 @@ mod scan;
 mod ui;
 use editor_buffer::Buffer;
 use regex::Regex;
-pub use scan::{FILE_LIMIT, Mode, Options, Summary, proposals, references, scan};
+pub use scan::{FILE_LIMIT, Mode, Options, Summary, mapped_sources, proposals, references, scan};
 use std::{
     ops::Range,
     path::{Path, PathBuf},

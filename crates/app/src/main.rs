@@ -208,6 +208,22 @@ impl App {
                         t.focus()
                     }
                 }
+                Action::Review(files) => {
+                    if !self.trusted {
+                        self.notice("Trust this workspace before reviewing server changes.");
+                        continue;
+                    }
+                    let dirty = self
+                        .tabs
+                        .iter()
+                        .filter(|t| t.buf.dirty() || t.saving)
+                        .filter_map(|t| t.path.clone())
+                        .collect();
+                    match self.search.review_sources(ctx, &root, files, dirty) {
+                        Ok(()) => self.bottom = "Search".into(),
+                        Err(e) => self.notice(e),
+                    }
+                }
                 Action::Replace {
                     path,
                     revision,

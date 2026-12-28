@@ -35,6 +35,7 @@ pub(crate) struct Row {
     pub label: String,
     pub jump: Option<(PathBuf, usize, usize)>,
     pub patch: Option<Arc<Patch>>,
+    pub workspace: Option<Arc<Vec<editor_search::Source>>>,
     pub links: Vec<(&'static str, &'static str, Value)>,
 }
 

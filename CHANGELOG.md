@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.5 · Cross-file review
+
+- Open language server references as editable excerpts. Review multi-file renames and code actions before writing to the active workspace.
+- Select individual hunks or whole files in Search, including changes from an AI proposal. Grouped undo restores the files you changed. Checkboxes start selected. Writing discards unchecked edits.
+- The test suite exercises a real two-file TypeScript rename, compilation and undo, Markdown and TOML symbols and SQL schema completion.
+
 ## 0.1.0-dev.4 · Editor panes
 
 - Split a pane to the right or below. Drag a divider to resize, or double-click to balance it. F6 and Shift+F6 switch between panes. Closing a pane keeps the tab available.

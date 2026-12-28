@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(github.event.repository.private == false && ((github.event_name == 'workflow_dispatch' && inputs.extra_architectures) || (github.event_name == 'push' && github.actor == github.repository_owner && github.event.head_commit.message == 'Qualify v0.1.0-dev.4 and publish after all native checks')) && '["ubuntu-24.04", "windows-2025", "macos-15", "ubuntu-24.04-arm", "macos-15-intel", "windows-11-arm"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+        runner: ${{ fromJSON(github.event.repository.private == false && ((github.event_name == 'workflow_dispatch' && inputs.extra_architectures) || (github.event_name == 'push' && github.actor == github.repository_owner && startsWith(github.event.head_commit.message, '[all native] '))) && '["ubuntu-24.04", "windows-2025", "macos-15", "ubuntu-24.04-arm", "macos-15-intel", "windows-11-arm"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
     steps:
@@ -198,8 +198,7 @@ jobs:
 
   prerelease:
     if: >-
-      success() && ((github.event_name == 'workflow_dispatch' && inputs.prerelease) ||
-      (github.event_name == 'push' && github.event.head_commit.message == 'Qualify v0.1.0-dev.4 and publish after all native checks')) &&
+      success() && github.event_name == 'workflow_dispatch' && inputs.prerelease &&
       needs.policy.result == 'success' && needs.native.result == 'success' &&
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
@@ -220,8 +219,8 @@ jobs:
           merge-multiple: true
       - name: Verify reviewed version, packages and checksums
         env:
-          CONFIRMED: ${{ github.event_name == 'push' && 'v0.1.0-dev.4' || inputs.confirm_tag }}
-          EXTRA: ${{ github.event_name == 'push' || inputs.extra_architectures }}
+          CONFIRMED: ${{ inputs.confirm_tag }}
+          EXTRA: ${{ inputs.extra_architectures }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/app/Cargo.toml", "rb"))["package"]["version"])')
           test "$CONFIRMED" = "v$version"

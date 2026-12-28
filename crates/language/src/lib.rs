@@ -8,6 +8,7 @@ mod profiles;
 mod rpc;
 mod session;
 mod syntax;
+mod workspace;
 use document::Doc;
 use std::{
     path::{Path, PathBuf},
@@ -23,6 +24,7 @@ pub enum Panel {
 }
 #[derive(Debug)]
 pub enum Action {
+    Review(Arc<Vec<editor_search::Source>>),
     Navigate {
         path: PathBuf,
         line: usize,

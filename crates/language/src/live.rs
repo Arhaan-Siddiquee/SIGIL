@@ -371,3 +371,166 @@ fn yaml_server() {
 fn bash_server() {
     symbol_and_edit("sh", "sigil_demo() { echo 42; }\n");
 }
+
+#[test]
+#[ignore = "requires marksman"]
+fn marksman() {
+    symbol_and_edit("md", "# sigil_demo\n\nProject notes\n");
+}
+
+#[test]
+#[ignore = "requires taplo"]
+fn taplo() {
+    symbol_and_edit("toml", "[sigil_demo]\nanswer = 42\n");
+}
+
+// An initialized language server may still be indexing a new project. Wait
+// for distinct responses rather than re-reading the same snapshot.
+fn indexed_response(
+    s: &mut Session,
+    doc: &Doc,
+    method: &'static str,
+    matched: impl Fn(&View) -> bool,
+) {
+    for attempt in 1..=12 {
+        let previous = s.view.results.clone();
+        send(s, doc, method, Value::Null);
+        wait(s, method, |v| {
+            !std::sync::Arc::ptr_eq(&previous, &v.results) && !v.results.is_empty()
+        });
+        if matched(&s.view) {
+            return;
+        }
+        thread::sleep(Duration::from_millis(attempt * 100));
+    }
+    panic!(
+        "{method} did not return the expected response. First results {:?}",
+        s.view
+            .results
+            .iter()
+            .take(4)
+            .map(|r| &r.label)
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+#[ignore = "requires TypeScript, tsc and typescript-language-server"]
+fn typescript_workspace() {
+    use std::fs::{read_to_string, write};
+    let tmp = tempfile::Builder::new()
+        .prefix("sigil-ts-")
+        .tempdir()
+        .unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    write(root.join("tsconfig.json"),r#"{"compilerOptions":{"strict":true,"noEmit":true,"types":[]},"files":["api.ts","use.ts"]}"#).unwrap();
+    let api = "export function sigil_demo() { return 42; }\n";
+    let consumer = "import { sigil_demo } from './api';\r\nconst icon = '🦀'; const result = sigil_demo();\r\n";
+    let mut doc = create(&root, "api.ts", api);
+    doc.cursor = 19;
+    doc.anchor = 19;
+    let other = root.join("use.ts");
+    write(&other, consumer).unwrap();
+    let mut s = launch(options(&root, Panel::Language, doc.clone()));
+    indexed_response(&mut s, &doc, "textDocument/references", |v| {
+        v.results
+            .iter()
+            .any(|r| r.workspace.as_ref().is_some_and(|files| files.len() == 2))
+    });
+    let refs = s
+        .view
+        .results
+        .iter()
+        .find_map(|r| r.workspace.as_ref())
+        .unwrap();
+    assert_eq!(refs.iter().map(|f| f.hits().len()).sum::<usize>(), 3);
+    for file in refs.iter() {
+        assert!(!file.dirty());
+        for hit in file.hits() {
+            assert_eq!(file.live().rope().slice(hit.range.clone()), "sigil_demo");
+        }
+    }
+    send(&s, &doc, "textDocument/rename", json!("renamed"));
+    wait(&mut s, "two-file rename", |v| {
+        v.results.iter().any(|r| {
+            r.workspace
+                .as_ref()
+                .is_some_and(|files| files.len() == 2 && files.iter().all(|f| f.dirty()))
+        })
+    });
+    let files = s
+        .view
+        .results
+        .iter()
+        .find_map(|r| r.workspace.clone())
+        .unwrap();
+    stop(s);
+    assert!(editor_search::commit(&files, std::slice::from_ref(&other)).is_err());
+    assert_eq!(read_to_string(&doc.path).unwrap(), api);
+    assert_eq!(read_to_string(&other).unwrap(), consumer);
+    let group = editor_search::commit(&files, &[]).unwrap();
+    assert_eq!(
+        read_to_string(&doc.path).unwrap(),
+        api.replace("sigil_demo", "renamed")
+    );
+    assert_eq!(
+        read_to_string(&other).unwrap(),
+        consumer.replace("sigil_demo", "renamed")
+    );
+    let result = std::process::Command::new("tsc")
+        .args(["--project", ".", "--noEmit"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{} {}",
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(group.undo(&[]).unwrap().len(), 2);
+    assert_eq!(read_to_string(&doc.path).unwrap(), api);
+    assert_eq!(read_to_string(&other).unwrap(), consumer);
+}
+
+#[test]
+#[ignore = "requires sql-language-server with its local JSON adapter"]
+fn sql_completion() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let schema = root.join("schema.json");
+    let data = json!({"tables":[{"tableName":"sigil_catalog","columns":[{"columnName":"project_id","dataType":"integer"}]}],"functions":[]});
+    std::fs::write(&schema, data.to_string()).unwrap();
+    let sql = "SELECT * FROM ";
+    let mut doc = create(&root, "query.sql", sql);
+    doc.cursor = doc.text.len_chars();
+    doc.anchor = doc.cursor;
+    let mut start = options(&root, Panel::Language, doc.clone());
+    start.settings = json!({"sqlLanguageServer":{"connections":[{"name":"fixture","adapter":"json","filename":schema}]}});
+    let mut s = launch(start);
+    indexed_response(&mut s, &doc, "textDocument/completion", |v| {
+        v.results
+            .iter()
+            .any(|r| r.label.starts_with("sigil_catalog"))
+    });
+    let row = s
+        .view
+        .results
+        .iter()
+        .find(|r| r.label.starts_with("sigil_catalog"))
+        .unwrap();
+    let (_, action, params) = row.links[0].clone();
+    send(&s, &doc, action, params);
+    wait(&mut s, "completion preview", |v| {
+        v.results.iter().any(|r| r.patch.is_some())
+    });
+    let patch = s
+        .view
+        .results
+        .iter()
+        .find_map(|r| r.patch.as_ref())
+        .unwrap();
+    assert_eq!(patch.text, "SELECT * FROM sigil_catalog AS sig");
+    assert_eq!(std::fs::read_to_string(&doc.path).unwrap(), sql);
+    stop(s);
+}

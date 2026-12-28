@@ -348,3 +348,81 @@ pub fn proposals(
     }
     Ok(out)
 }
+
+/// Bind protocol results on a worker to the very same source ropes used for
+/// review, saving and undo. Refuse the full result on any invalid target.
+pub fn mapped_sources<T>(
+    root: &Path,
+    groups: BTreeMap<PathBuf, Vec<T>>,
+    resolve: impl Fn(&Path, &editor_buffer::Rope, &T) -> Result<(Range<usize>, Option<String>), String>,
+) -> Result<Vec<Source>, String> {
+    if groups.is_empty()
+        || groups.len() > FILE_COUNT
+        || groups.values().map(Vec::len).sum::<usize>() > HIT_LIMIT
+    {
+        return Err("Empty or oversized workspace result".into());
+    }
+    let canonical = root.canonicalize().map_err(|e| e.to_string())?;
+    let mut seen = std::collections::HashSet::new();
+    let mut total = 0;
+    let mut out = Vec::new();
+    for (path, items) in groups {
+        // File URIs omit the Windows verbatim drive prefix. Only translate the
+        // exact workspace root. Never resolve a remote or off-root URI first.
+        #[cfg(windows)]
+        let path = if let Some(disk) = canonical.to_str().and_then(|s| s.strip_prefix(r"\\?\"))
+            && let Ok(relative) = path.strip_prefix(disk)
+        {
+            canonical.join(relative)
+        } else {
+            path
+        };
+        if !path.is_absolute()
+            || !(path.starts_with(root) || path.starts_with(&canonical))
+            || path
+                .components()
+                .any(|part| matches!(part, std::path::Component::ParentDir))
+        {
+            return Err("Expected a local path within the selected workspace".into());
+        }
+        let file = checked_path(root, &canonical, &path)?;
+        if !seen.insert(file.clone()) {
+            return Err("Duplicate file in workspace result".into());
+        }
+        let b = Buffer::load_limited(&file, FILE_LIMIT).map_err(|e| e.to_string())?;
+        if b.path() != Some(&file) {
+            return Err("The target changed while opening it".into());
+        }
+        total += b.rope().len_bytes();
+        let mut ranges = Vec::new();
+        let mut edits = Vec::new();
+        for item in items {
+            let (range, change) = resolve(&file, b.rope(), &item)?;
+            if range.start > range.end || range.end > b.rope().len_chars() {
+                return Err("Range outside workspace source".into());
+            }
+            if let Some(change) = change {
+                total += change.len();
+                edits.push((
+                    range.clone(),
+                    change.replace("\r\n", "\n").replace('\r', "\n"),
+                ));
+            }
+            if total > TOTAL_LIMIT {
+                return Err("Workspace result exceeds the review budget".into());
+            }
+            ranges.push(range);
+        }
+        if ranges.is_empty() {
+            continue;
+        }
+        ranges.sort_by_key(|r| (r.start, r.end));
+        ranges.dedup();
+        let mut source = Source::new(b, ranges, None);
+        if !edits.is_empty() {
+            source.splice(edits)?;
+        }
+        out.push(source)
+    }
+    Ok(out)
+}

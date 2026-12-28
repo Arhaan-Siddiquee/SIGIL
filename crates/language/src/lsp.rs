@@ -2,6 +2,7 @@ use crate::{
     document::{Doc, MAX_SOURCE, change, delta, uri},
     session::{Patch, Pending, Result, Row, Worker, clip},
     syntax::{Lines, Span, classify},
+    workspace::{self, Preview},
 };
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc};
@@ -186,38 +187,6 @@ fn completion_edits(doc: &Doc, item: &Value) -> Result<Vec<Value>> {
     Ok(edits)
 }
 
-fn edits_for(doc: &Doc, version: i32, edit: &Value) -> Result<Vec<Value>> {
-    let here = uri(&doc.path)?;
-    let refused =
-        "This workspace change affects other files or operations. No partial edit applied.";
-    if let Some(changes) = edit["documentChanges"].as_array() {
-        if changes.len() != 1 || changes[0]["textDocument"]["uri"] != here {
-            return Err(refused.into());
-        }
-        if changes[0]["textDocument"]["version"]
-            .as_i64()
-            .is_some_and(|v| v != i64::from(version))
-        {
-            return Err("Stale server edit".into());
-        }
-        return changes[0]["edits"]
-            .as_array()
-            .cloned()
-            .ok_or("Missing edits".into());
-    }
-    if let Some(changes) = edit["changes"].as_object() {
-        if changes.len() != 1 {
-            return Err(refused.into());
-        }
-        return changes
-            .get(&here)
-            .and_then(Value::as_array)
-            .cloned()
-            .ok_or(refused.into());
-    }
-    Err("No applicable text edits".into())
-}
-
 fn semantics(doc: &Doc, legend: &Value, tokens: &Value) -> Result<Lines> {
     let mut map = Lines::new();
     let data = tokens["data"].as_array().ok_or("Missing semantic tokens")?;
@@ -331,6 +300,15 @@ impl Worker {
         Ok(())
     }
 
+    fn preview_workspace(&mut self, edit: &Value) -> Result<()> {
+        match workspace::edits(&self.start.root, &self.doc, self.version, edit)? {
+            Preview::Single(items) => self.preview(items),
+            Preview::Workspace(row) => {
+                self.view.results = Arc::new(vec![row]);
+                Ok(())
+            }
+        }
+    }
     fn preview(&mut self, edits: &[Value]) -> Result<()> {
         let text = self.doc.apply_edits(edits)?;
         let old = self.doc.text.to_string();
@@ -396,7 +374,7 @@ impl Worker {
                 return self.notify(name, data);
             }
             "previewCompletion" => return self.preview(&completion_edits(&self.doc, &input)?),
-            "previewAction" => return self.preview(&edits_for(&self.doc, self.version, &input)?),
+            "previewAction" => return self.preview_workspace(&input),
             _ => pos,
         };
         self.request(name, params)
@@ -550,7 +528,17 @@ impl Worker {
             "textDocument/formatting" | "textDocument/rangeFormatting" => {
                 return self.preview(list(res));
             }
-            "textDocument/rename" => return self.preview(&edits_for(&p.doc, self.version, res)?),
+            "textDocument/rename" => return self.preview_workspace(res),
+            "textDocument/references" if !list(res).is_empty() => {
+                let refs = list(res);
+                match workspace::references(&self.start.root, &self.doc, refs) {
+                    Ok(row) => rows.push(row),
+                    Err(e) => rows.push(Row::text(format!("Navigation only · {e}"))),
+                }
+                for item in refs.iter().take(512) {
+                    rows.push(self.nav(item, ""));
+                }
+            }
             "textDocument/diagnostic" => {
                 if res["kind"] == "full" {
                     self.diagnostics(&json!(uri(&p.doc.path)?), &res["items"]);
@@ -679,6 +667,6 @@ mod tests {
         let mut doc = fixture("abc");
         doc.path = std::env::current_dir().unwrap().join("abc.rs");
         let work = json!({"changes":{(uri(&doc.path).unwrap()):[],"file:///elsewhere":[] }});
-        assert!(edits_for(&doc, 1, &work).is_err());
+        assert!(workspace::edits(doc.path.parent().unwrap(), &doc, 1, &work).is_err());
     }
 }
