@@ -13,6 +13,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("tag")
 parser.add_argument("--out", type=Path, default=Path("dist/public"))
 parser.add_argument("--pin", action="store_true")
+parser.add_argument("--github-cli", action="store_true",
+                    help="Use the GitHub CLI for release metadata only. All assets still download anonymously.")
 parser.add_argument("--reuse", action="store_true",
                     help="Recheck an existing download against the public API before reusing it")
 args = parser.parse_args()
@@ -101,7 +103,12 @@ def check_inventory(prefix):
 
 with tempfile.TemporaryDirectory() as temp:
     record = Path(temp) / "release.json"
-    fetch(f"https://api.github.com/repos/{repo}/releases/tags/{args.tag}", record)
+    if args.github_cli:
+        with record.open("wb") as target:
+            sp.run(["gh", "api", "--hostname", "github.com", f"repos/{repo}/releases/tags/{args.tag}"],
+                   stdout=target, check=True, timeout=60)
+    else:
+        fetch(f"https://api.github.com/repos/{repo}/releases/tags/{args.tag}", record)
     release = json.loads(record.read_bytes())
 if (release["tag_name"] != args.tag or release["draft"] or not release["assets"]
         or release["html_url"] != base + "tag/" + args.tag):

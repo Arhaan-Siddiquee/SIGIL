@@ -30,9 +30,11 @@ jobs:
           persist-credentials: false
       - name: Download public files and check the pinned website manifest
         id: public
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag=$(python3 -c 'import json,pathlib; print(json.loads(pathlib.Path("website/releases.js").read_text().strip().removeprefix("window.sigilRelease = ").removesuffix(";"))["tag_name"])')
-          python3 scripts/verify-release.py "$tag" --pin
+          python3 scripts/verify-release.py "$tag" --pin --github-cli
           git diff --exit-code -- website/releases.js
           echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
       - name: Install public DEB and test native Wayland surface

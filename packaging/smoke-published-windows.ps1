@@ -37,6 +37,39 @@ public static class EditorWindow {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    [StructLayout(LayoutKind.Sequential)] struct Rect { public int L,T,R,B; }
+    [StructLayout(LayoutKind.Sequential)] struct Point { public int X,Y; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    public static uint Owner(IntPtr hwnd) {
+        uint pid;
+        GetWindowThreadProcessId(hwnd, out pid);
+        return pid;
+    }
+    // On a disposable hosted desktop, click the middle of SIGIL's title bar.
+    // Never click through an overlay or target a different process.
+    public static bool ActivateByPointer(IntPtr hwnd, uint pid) {
+        Rect r;
+        Point p;
+        if (Owner(hwnd) != pid || !GetWindowRect(hwnd, out r) || r.R-r.L < 400 || r.B-r.T < 200) return false;
+        int x = r.L+(r.R-r.L)/2, y = r.T+16;
+        SetWindowPos(hwnd, new IntPtr(-1),0,0,0,0,3);
+        try {
+            if (!SetCursorPos(x,y)) return false;
+            System.Threading.Thread.Sleep(200);
+            if (!GetCursorPos(out p) || p.X!=x || p.Y!=y || WindowFromPoint(p)!=hwnd || Owner(hwnd)!=pid) return false;
+            mouse_event(2,0,0,0,UIntPtr.Zero);
+            mouse_event(4,0,0,0,UIntPtr.Zero);
+            return true;
+        } finally {
+            SetWindowPos(hwnd, new IntPtr(-2),0,0,0,0,3);
+        }
+    }
 }
 '@
 function Send-EditorKeys($process, [string]$keys) {
@@ -53,9 +86,16 @@ function Send-EditorKeys($process, [string]$keys) {
             $shell = New-Object -ComObject WScript.Shell
             $null = $shell.AppActivate([int]$process.Id)
         }
+        if ($n -eq 8) {
+            $clicked = [EditorWindow]::ActivateByPointer($window, $process.Id)
+            Write-Host "Verified title bar click delivered: $clicked"
+        }
         Start-Sleep -Milliseconds 400
     }
     if ([EditorWindow]::GetForegroundWindow() -ne $window) {
+        $ownerId = [EditorWindow]::Owner([EditorWindow]::GetForegroundWindow())
+        $ownerName = (Get-Process -Id $ownerId -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty ProcessName)
+        Write-Host "Foreground process: $ownerName. SIGIL window: $($process.MainWindowTitle)"
         throw "Editor never became active. Desktop session $($process.SessionId), editor $window, foreground $([EditorWindow]::GetForegroundWindow())"
     }
     [System.Windows.Forms.SendKeys]::SendWait($keys)
