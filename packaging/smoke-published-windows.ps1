@@ -126,7 +126,7 @@ function Confirm-Contents([string]$path, [string]$expected) {
 function Test-Editing([string]$folder, [switch]$Portable) {
     $name = if ($Portable) { 'Portable' } else { 'Installed' }
     $file = Join-Path $work "$name example.rs"
-    $original = 'fn main() {}'
+    $original = "// $name example`r`nfn main() {}"
     [IO.File]::WriteAllText($file, $original)
     $bin = Join-Path $folder 'sigil-editor.exe'
     $env:SIGIL_HOME = Join-Path $work 'installed profile'
@@ -158,7 +158,17 @@ function Test-Editing([string]$folder, [switch]$Portable) {
         if ($i -ge 150) { throw "$name did not open the expected file and profile" }
         Start-Sleep -Seconds 1
         Write-Host "$name opened the requested file in its own profile and responds."
-        if (!(Send-EditorKeys $editor '^a' -FirstKey)) { return }
+        # A window can be responsive before the editor child owns keyboard
+        # focus. Require a fresh, exact two-line copy before sending text.
+        for ($attempt = 0; $attempt -lt 5; $attempt++) {
+            if (!(Send-EditorKeys $editor '^a' -FirstKey:($attempt -eq 0))) { return }
+            Set-Clipboard -Value ([guid]::NewGuid().ToString())
+            $null = Send-EditorKeys $editor '^c'
+            $copy = Get-Clipboard -Raw
+            if ($copy -and $copy.Replace("`r`n", "`n") -ceq $original.Replace("`r`n", "`n")) { break }
+        }
+        if ($attempt -eq 5) { throw "$name could not select and copy the complete file" }
+        Write-Host "$name copied both lines on selection attempt $($attempt + 1)."
         $null = Send-EditorKeys $editor 'x'
         $null = Send-EditorKeys $editor '^s'
         Confirm-Contents $file 'x'
