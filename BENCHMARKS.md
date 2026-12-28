@@ -58,3 +58,5 @@ Median RSS was 88,156 KiB (86.1 MiB), 176 KiB below the previous median. CPU use
 Five release launches with the same X11 software Vulkan harness took 517.14, 554.23, 546.40, 559.98 and 556.47 ms to map. The median was 554.23 ms. Repeats after the first launch had a median of 555.35 ms, still above 500 ms. These measurements are sensitive to host load. Median RSS was 88,140 KiB (86.1 MiB). Five-second idle CPU samples were 0%, 0%, 0.2%, 0.2% and 0.199% of one core. The samples showed no child processes.
 
 During a separate [local model review](crates/agent/README.md#local-inference-through-the-desktop) the editor process showed 99,904 KiB RSS after undo. The separately launched llama.cpp server with Qwen2.5-Coder-0.5B-Instruct Q4_K_M showed 618,152 KiB RSS. These are individual snapshots. Neither measures private or GPU memory.
+
+The downloaded dev.4 Linux x64 DEB opened a 3,221,225,481-byte sparse fixture on X11, located the marker at byte 262,144 and rejected modification and save. Peak RSS was 94,204 KiB. This exercises paging and read-only enforcement, not a full scan of populated 3 GiB content.
