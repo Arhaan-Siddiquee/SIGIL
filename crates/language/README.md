@@ -75,3 +75,9 @@ do
   cargo test --locked -p editor-language --lib "live::$case" -- --ignored --exact || exit 1
 done
 ```
+
+For the full desktop test on Linux, use an empty Xvfb display with default SIGIL fonts and scaling. Install xdotool, ImageMagick, English Tesseract, TypeScript and its language server, then run the following command. The script creates and trusts a temporary project and never touches an existing user profile.
+
+```sh
+xvfb-run -a -s '-screen 0 1400x900x24' python3 scripts/x11-rename.py target/release/sigil-editor
+```

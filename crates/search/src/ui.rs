@@ -62,6 +62,14 @@ impl TextBuffer for Mapped<'_> {
     }
 }
 
+fn file_count(n: usize) -> String {
+    if n == 1 {
+        "1 file".into()
+    } else {
+        format!("{n} files")
+    }
+}
+
 struct Diff {
     source: usize,
     text: String,
@@ -381,14 +389,14 @@ impl Search {
                 Event::Error(e) => self.note = e,
                 Event::Saved(Ok(group)) => {
                     self.changes.extend(group.paths());
-                    self.note = format!("Saved {} files", group.members.len());
+                    self.note = format!("Saved {}", file_count(group.members.len()));
                     self.sources.clear();
                     self.undo_root = self.root.clone();
                     self.undo = Some(group);
                     self.epoch += 1;
                 }
                 Event::Undone(Ok(paths)) => {
-                    self.note = format!("Restored {} files", paths.len());
+                    self.note = format!("Restored {}", file_count(paths.len()));
                     self.changes.extend(paths);
                     self.recovery = false;
                     self.sources.clear();
@@ -626,7 +634,7 @@ impl Search {
                 if ui
                     .add_enabled(
                         !self.busy() && same_root && count > 0,
-                        egui::Button::new(format!("Write {count} files")),
+                        egui::Button::new(format!("Write {}", file_count(count))),
                     )
                     .clicked()
                     && let Err(e) = self.apply(&ctx, root, dirty)
@@ -708,12 +716,16 @@ impl Search {
                             Some(b'@') => ui.visuals().hyperlink_color,
                             _ => ui.visuals().text_color(),
                         };
-                        ui.add_sized(
-                            [ui.available_width(), row_height],
-                            egui::Label::new(RichText::new(line).color(color).monospace())
-                                .halign(egui::Align::Min)
-                                .extend(),
-                        );
+                        // Keep the same left margin on all visible source lines.
+                        // The fixed height must match the virtual hunk-header rows.
+                        ui.horizontal(|ui| {
+                            ui.set_min_height(row_height);
+                            ui.add_space(ui.spacing().icon_width + ui.spacing().icon_spacing);
+                            ui.add(
+                                egui::Label::new(RichText::new(line).color(color).monospace())
+                                    .extend(),
+                            );
+                        });
                     }
                 });
             return None;
