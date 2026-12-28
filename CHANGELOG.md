@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · 0.1.0-dev.6
+
+- Configure indentation and appearance by language and workspace in your local profile.
+- Import and export saved TOML. Import requires confirmation and saves a backup first. Export refuses to overwrite an existing path.
+- Enable a local event log with a retention limit. It starts disabled.
+- Correct Alt-drag across tabs and undo a whole selection gesture with Ctrl+U.
+
 ## 0.1.0-dev.5 · Cross-file review
 
 - Open language server references as editable excerpts. Review multi-file renames and code actions before writing to the active workspace.

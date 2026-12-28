@@ -348,7 +348,8 @@ impl App {
                 self.draw_groups(ui, c);
             });
         if self.settings {
-            self.preferences(ctx)
+            self.preferences(ctx);
+            self.diagnostics_view(ctx);
         }
         if self.help {
             self.help_view(ctx)
@@ -485,12 +486,13 @@ impl App {
         let normal = t.page.is_none();
         let lang = (normal && i == self.current).then_some(&self.lang);
         let focus = i == self.current && self.modal.kind.is_empty() && !self.settings && !self.help;
+        let options = self.cfg.for_file(t.path.as_deref());
         t.view.draw(
             ui,
             &mut t.buf,
             r,
             lang,
-            &self.cfg,
+            &options,
             &mut self.keys,
             normal,
             focus,
@@ -1032,6 +1034,9 @@ impl App {
             } else {
                 "Allow commands, build scripts, servers and terminal programs in this folder for this session? Only approve code you trust."
             }),
+            "Confirm profile import" => Some(
+                "Replace local settings with this TOML file? Review it first. It can enable autosave, local history, logging and custom key bindings. Existing settings are backed up in your profile.",
+            ),
             "Discard" => {
                 Some("Discard unsaved changes in this tab and remove its recovery snapshot?")
             }
@@ -1091,7 +1096,8 @@ impl App {
                 if ui.add_enabled(kind!="Workspace trust"||!root.as_os_str().is_empty(),Button::new("Confirm")).clicked(){result=Some(String::new())}
                 return
             }
-            if matches!(kind.as_str(),"Open folder"|"Open path"|"New file"|"Move"|"Copy"|"New directory"|"Save as"){ui.weak(format!("Absolute path or relative to {}",if root.as_os_str().is_empty(){"launch directory".into()}else{root.display().to_string()}));}
+            if matches!(kind.as_str(),"Open folder"|"Open path"|"New file"|"Move"|"Copy"|"New directory"|"Save as"|"Import settings"|"Export settings"){ui.weak(format!("Absolute path or relative to {}",if root.as_os_str().is_empty(){"launch directory".into()}else{root.display().to_string()}));}
+            if kind=="Export settings"{ui.label("Copy the saved settings TOML, including comments and folder paths, to a new file. Keep it private.");}
             if kind=="Pipe"{ui.label("Run this shell command once per selection. Review it before execution. Timeout 15 seconds.");}
             let input=ui.add(TextEdit::singleline(&mut self.modal.input).desired_width(f32::INFINITY).hint_text(if list{"Type to filter"}else{"Enter a value"}));
             if self.modal.fresh{input.request_focus();self.modal.fresh=false}
@@ -1137,6 +1143,8 @@ impl App {
     }
     fn preferences(&mut self, ctx: &Context) {
         let mut edit = false;
+        let mut view_log = false;
+        let mut transfer = None;
         let mut open = true;
         let mut save = false;
         Window::new("Preferences")
@@ -1149,6 +1157,9 @@ impl App {
                 ui.horizontal(|ui| {
                     if ui.button("Edit TOML").clicked() {
                         edit = true
+                    }
+                    for (label,action) in [("Import…","Import settings"),("Export…","Export settings")] {
+                        if ui.button(label).clicked(){transfer=Some(action);}
                     }
                     if ui.button("Reload").clicked() {
                         self.reload_config()
@@ -1212,6 +1223,12 @@ impl App {
                         .on_hover_text("Keep previous source text locally in the undo folder. Turning this off preserves existing files.");
                     ui.end_row();
                 });
+                ui.collapsing("Local diagnostics", |ui|{
+                    ui.add(egui::Slider::new(&mut cfg.log_days,0..=90).text("Days to keep"));
+                    ui.weak("Zero turns logging off and keeps the existing log. Save preferences to apply. Only event names and timestamps are recorded. Nothing is uploaded.");
+                    if self.diagnostics.error{ui.colored_label(C::RED,"Local log unavailable. Check profile permissions and log format.");}
+                    view_log=ui.button("View or clear log").clicked();
+                });
                 ui.collapsing("Keyboard shortcuts", |ui| {
                     ui.weak("Ctrl uses Command on macOS. Empty shortcuts disable the default.");
                     for &(name, default) in COMMANDS {
@@ -1242,6 +1259,13 @@ impl App {
                     )
                     .clicked();
             });
+        if let Some(action) = transfer {
+            self.ask(action);
+            open = false;
+        }
+        if view_log {
+            self.view_log();
+        }
         if save {
             self.persist();
             self.keys.reset(&self.cfg.mode);
@@ -1252,6 +1276,8 @@ impl App {
             open = false
         }
         if !open || ctx.input(|i| i.key_pressed(Key::Escape)) {
+            self.diagnostics.view = None;
+            self.diagnostics.confirming = false;
             self.settings = false;
             self.focus()
         }

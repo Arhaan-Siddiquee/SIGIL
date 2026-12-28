@@ -1,6 +1,7 @@
 //! Messages carry immutable snapshots to a bounded worker. Apply replies only to
 //! the matching document and revision. A single writer orders recovery and saves.
 use super::*;
+use crate::diagnostics::{Event, issue};
 use crate::{brand::home, config::atomic};
 use crossbeam_channel::{Receiver, Sender, bounded};
 use editor_buffer::{LargeFile, Opened};
@@ -30,7 +31,12 @@ impl Worker {
             thread::spawn(move || {
                 while let Ok(job) = jobs.recv() {
                     let v = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job))
-                        .unwrap_or_else(|_| message("Worker failed. Operation interrupted."));
+                        .unwrap_or_else(|_| {
+                            issue(
+                                Event::WorkerInterrupted,
+                                "Worker failed. Operation interrupted.",
+                            )
+                        });
                     if end.send(v).is_err() {
                         break;
                     }
@@ -183,9 +189,13 @@ impl App {
             }
             Box::new(move |app| {
                 if let Ok(cfg) = settings {
-                    app.apply(cfg)
+                    app.apply(cfg);
+                    app.record(Event::SessionOpened);
                 } else if let Err(err) = settings {
                     app.notice(err)
+                }
+                if !recover.is_empty() {
+                    app.record(Event::RecoveryAvailable);
                 }
                 app.recovery = recover;
                 app.recent = session.recent.clone();
@@ -436,14 +446,14 @@ impl App {
         let task = move || -> Reply {
             let p = match p.canonicalize() {
                 Ok(p) => p,
-                Err(e) => return message(format!("{} · {e}", p.display())),
+                Err(e) => return issue(Event::OpenFailed, format!("{} · {e}", p.display())),
             };
             if p.is_dir() {
                 return Box::new(move |app| app.activate(p));
             }
             let (mut b, page) = match Tab::load(&p, limit) {
                 Ok(v) => v,
-                Err(e) => return message(format!("{} · {e}", p.display())),
+                Err(e) => return issue(Event::OpenFailed, format!("{} · {e}", p.display())),
             };
             let history_error = if resume_history && page.is_none() {
                 b.resume_undo(&home().join("undo")).err()
@@ -452,6 +462,7 @@ impl App {
             };
             Box::new(move |app| {
                 if let Some(e) = history_error {
+                    app.record(Event::UndoLoadFailed);
                     app.notice(format!("Opened file without undo history · {e}"));
                 }
                 if app.roots.is_empty()
@@ -554,6 +565,7 @@ impl App {
                         t.preview = false;
                         t.due = Some(Instant::now());
                         if let Some(e) = history_error {
+                            app.record(Event::UndoStoreFailed);
                             app.notice(format!(
                                 "Saved file, but undo history could not be stored · {e}"
                             ));
@@ -570,6 +582,7 @@ impl App {
                     }
                     Err(e) => {
                         t.conflict = t.path.as_ref() == Some(&p);
+                        app.record(Event::SaveFailed);
                         app.notice(format!("Save failed · {e}"))
                     }
                 }
@@ -633,7 +646,7 @@ impl App {
     }
     pub fn recover(&mut self, path: PathBuf) {
         self.job(true, move || match Buffer::restore(&path) {
-            Err(e) => message(e),
+            Err(e) => issue(Event::RecoveryFailed, e),
             Ok(b) => Box::new(move |app| {
                 let source = b.path().map(Path::to_path_buf);
                 if let Some(i) = app
@@ -649,6 +662,7 @@ impl App {
                 }
                 app.add(b, None, source, false);
                 app.tabs[app.current].recovery = path.clone();
+                app.record(Event::RecoveryOpened);
                 app.recovery.retain(|(p, _)| p != &path);
             }),
         });

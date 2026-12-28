@@ -1,11 +1,11 @@
 """Real window check for bounded reads, Find, and read-only guard on a 3 GiB file.
 Run under isolated Linux X11 with xdotool, ImageMagick and English Tesseract installed.
 """
+import argparse
 import json
 import os
 import re
 import subprocess as sp
-import sys
 import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -37,7 +37,11 @@ def press(s):
     time.sleep(.55)
 
 
-binary = sys.argv[1] if len(sys.argv) > 1 else "target/release/sigil-editor"
+parser = argparse.ArgumentParser()
+parser.add_argument("binary", nargs="?", default="target/release/sigil-editor")
+parser.add_argument("--dense", action="store_true", help="Write and sync 3 GiB of text, then find a marker in the final MiB")
+args = parser.parse_args()
+binary = args.binary
 with TemporaryDirectory() as tmp:
     root = Path(tmp)
     config = root / "profile"
@@ -45,14 +49,27 @@ with TemporaryDirectory() as tmp:
     shot = root / "viewport.png"
     path = root / "large.txt"
     size = 3 * 1024**3 + 9
-    offset = 256 * 1024
+    offset = 3 * 1024**3 - 1024**2 if args.dense else 256 * 1024
     with path.open("wb") as f:
-        f.write(b"Start of document\n" + b"active viewport\n" * 20000)
+        if args.dense:
+            free = os.statvfs(root)
+            if free.f_bavail * free.f_frsize < size + 1024**3:
+                raise RuntimeError("Use a TMPDIR with at least 4 GiB of free space")
+            block = b"active viewport\n" * 65536
+            for _ in range(3072):
+                f.write(block)
+            f.write(b"last row\n")
+            assert f.tell() == size
+        else:
+            f.write(b"Start of document\n" + b"active viewport\n" * 20000)
         f.seek(offset)
         f.write(b"needle floor\n" + b"updated viewport\n" * 8000)
         f.truncate(size)
+        if args.dense:
+            f.flush()
+            os.fsync(f.fileno())
     before = path.stat()
-    if before.st_blocks * 512 > 2 * 1024**2:
+    if not args.dense and before.st_blocks * 512 > 2 * 1024**2:
         raise RuntimeError("Use a filesystem supporting sparse files")
     config.mkdir()
     (config / "settings.toml").write_text("size = 22.0\n")
@@ -68,9 +85,11 @@ with TemporaryDirectory() as tmp:
         press("ctrl+f")
         sp.run(["xdotool", "type", "--delay", "60", "needle"], check=True)
         time.sleep(.7)
+        started = time.monotonic()
         press("Return")
         time.sleep(1)
-        until(lambda: "updatedviewport" in header(), "search result in later page")
+        until(lambda: "updatedviewport" in header(), "search result in later page", seconds=100 if args.dense else 18)
+        print(f"Return to OCR confirmation including delays: {time.monotonic() - started:.2f} s")
         press("x")
         press("ctrl+s")
         time.sleep(.8)

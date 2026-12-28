@@ -16,6 +16,11 @@ use std::{
 };
 pub use syntax::{Kind, Span};
 
+/// Stable language key used by both the launcher and local formatting rules.
+pub fn language_id(path: &Path) -> &'static str {
+    profiles::id(path)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Panel {
     Language,

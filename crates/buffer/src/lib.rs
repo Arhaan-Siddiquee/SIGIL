@@ -227,14 +227,23 @@ impl Buffer {
         normalize(&self.selections, self.rope().len_chars())
     }
     pub fn set_selections(&mut self, selections: Vec<Selection>) {
+        self.update_drag(selections, false);
+    }
+    /// Pass the return value back for subsequent moves of this pointer gesture.
+    /// Only the first actual selection change creates a history entry.
+    pub fn update_drag(&mut self, selections: Vec<Selection>, continued: bool) -> bool {
         let next = normalize(&selections, self.rope().len_chars());
-        if next != self.selections {
+        if continued {
+            self.selections = next;
+        } else if next != self.selections {
             if self.previous.len() == 64 {
                 self.previous.pop_front();
             }
             self.previous
                 .push_back(std::mem::replace(&mut self.selections, next));
+            return true;
         }
+        continued
     }
     pub fn select_all(&mut self) {
         self.set_selections(vec![Selection {

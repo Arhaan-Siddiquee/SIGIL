@@ -67,6 +67,37 @@ fn generated_differential_edits() {
     }
 }
 #[test]
+fn selection_history_records_one_step_per_drag() {
+    let mut b = Buffer::new(&"a".repeat(256));
+    let mut continued = b.update_drag(vec![Selection::caret(0)], false);
+    assert!(!continued);
+    for head in 1..256 {
+        continued = b.update_drag(vec![Selection { anchor: 0, head }], continued);
+    }
+    assert!(b.undo_selection());
+    assert_eq!(b.primary(), Selection::caret(0));
+    assert!(!b.undo_selection());
+}
+#[test]
+fn rectangle_uses_visual_columns_in_both_directions() {
+    let mut b = Buffer::new("a\t12\n界e\u{301} 34\n    56\n");
+    let (top, left) = b.visual_position(2, 4);
+    let (bottom, right) = b.visual_position(b.rope().line_to_char(2) + 6, 4);
+    assert_eq!((top, left, bottom, right), (0, 4, 2, 6));
+    assert_eq!(b.visual_position(2, 8), (0, 8));
+    assert_eq!(b.visual_position(7, 4), (1, 2));
+    assert_eq!(b.visual_position(8, 4), (1, 3));
+    assert_eq!(b.visual_position(usize::MAX, 0), (3, 0));
+    b.select_rectangle(top, left, bottom, right, 4);
+    assert_eq!(b.selection_texts(), ["56", "34", "12"]);
+    b.select_rectangle(bottom, right, top, left, 4);
+    assert_eq!(b.selection_texts(), ["12", "34", "56"]);
+    b.insert("Z");
+    assert_eq!(b.rope().to_string(), "a\tZ\n界e\u{301} Z\n    Z\n");
+    assert!(b.undo());
+    assert_eq!(b.selection_texts(), ["12", "34", "56"]);
+}
+#[test]
 fn multicursor_merge_rectangle_and_transactions() {
     let mut b = Buffer::new("a\tbc\nb\tde\nc\tfg");
     b.select_rectangle(0, 4, 2, 6, 4);

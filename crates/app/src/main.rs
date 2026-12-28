@@ -4,6 +4,7 @@ mod brand;
 mod canvas;
 mod commands;
 mod config;
+mod diagnostics;
 mod interface;
 mod keys;
 mod panes;
@@ -75,6 +76,7 @@ struct App {
     bottom: String,
     modal: Prompt,
     settings: bool,
+    diagnostics: diagnostics::Diagnostics,
     help: bool,
     toast: String,
     until: Instant,
@@ -122,6 +124,7 @@ impl App {
             bottom: String::new(),
             modal: Default::default(),
             settings: false,
+            diagnostics: Default::default(),
             help: false,
             toast: String::new(),
             until: Instant::now(),
@@ -152,6 +155,7 @@ impl App {
     }
     fn apply(&mut self, s: Settings) {
         self.keys.reset(&s.mode);
+        self.diagnostics.days = s.log_days;
         self.cfg = s;
         self.style_dirty = true;
     }
@@ -159,7 +163,9 @@ impl App {
         let s = self.cfg.clone();
         self.style_dirty = true;
         self.job(true, move || match s.save() {
-            Ok(()) => Box::new(|_| {}),
+            Ok(()) => Box::new(move |app| {
+                app.diagnostics.days = s.log_days;
+            }),
             Err(e) => message(e),
         });
     }
@@ -170,7 +176,7 @@ impl App {
                     app.apply(s)
                 }
             }),
-            Err(e) => message(e),
+            Err(e) => diagnostics::issue(diagnostics::Event::SettingsRejected, e),
         });
     }
     fn validate_language(&mut self, ctx: &Context) {
@@ -288,7 +294,11 @@ impl eframe::App for App {
                             .iter_mut()
                             .find(|t| t.id == id && t.buf.id() == snap.id() && !t.saving)
                         {
-                            t.conflict = changed
+                            let report = changed && !t.conflict;
+                            t.conflict = changed;
+                            if report {
+                                app.record(diagnostics::Event::DiskConflict);
+                            }
                         }
                     })
                 });

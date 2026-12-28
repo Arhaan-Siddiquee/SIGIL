@@ -133,13 +133,15 @@ impl Buffer {
         }
         pos
     }
-    fn at_col(&self, line: usize, col: usize, tab: usize) -> usize {
+    // Use one traversal in both directions. A tab or wide cluster that crosses
+    // a rectangle boundary stays whole, even across a rope chunk boundary.
+    fn scan_column(&self, line: usize, stop: usize, col: usize, tab: usize) -> (usize, usize) {
         let text = self.rope();
         let mut p = text.line_to_char(line);
         let mut x = 0;
-        while p < text.len_chars() && text.char(p) != '\n' && x < col {
+        while p < stop && p < text.len_chars() && text.char(p) != '\n' && x < col {
             let end = self.next_grapheme(p);
-            if p == end {
+            if p == end || end > stop {
                 break;
             }
             let s = text.slice(p..end);
@@ -154,7 +156,17 @@ impl Buffer {
             x += size;
             p = end;
         }
-        p
+        (p, x)
+    }
+    fn at_col(&self, line: usize, col: usize, tab: usize) -> usize {
+        self.scan_column(line, usize::MAX, col, tab).0
+    }
+    /// Convert a rope character offset to a logical line and visual cell.
+    pub fn visual_position(&self, pos: usize, tab_width: usize) -> (usize, usize) {
+        let pos = pos.min(self.rope().len_chars());
+        let line = self.rope().char_to_line(pos);
+        let (_, col) = self.scan_column(line, pos, usize::MAX, tab_width.clamp(1, 256));
+        (line, col)
     }
     /// Visual columns, tab stops and grapheme widths. Short lines clamp to EOL.
     pub fn select_rectangle(
@@ -165,6 +177,16 @@ impl Buffer {
         col2: usize,
         tab_width: usize,
     ) {
+        self.set_selections(self.rectangle(line1, col1, line2, col2, tab_width));
+    }
+    pub fn rectangle(
+        &self,
+        line1: usize,
+        col1: usize,
+        line2: usize,
+        col2: usize,
+        tab_width: usize,
+    ) -> Vec<Selection> {
         let tab = tab_width.clamp(1, 256);
         let last = self.rope().len_lines() - 1;
         let mut selections = (line1.min(line2).min(last)..=line1.max(line2).min(last))
@@ -176,7 +198,7 @@ impl Buffer {
         if line2 >= line1 {
             selections.reverse()
         }
-        self.set_selections(selections);
+        selections
     }
 
     /// Greedy soft wrapping. Returned ranges exclude the line terminator, are

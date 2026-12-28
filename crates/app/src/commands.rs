@@ -63,6 +63,8 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Lowercase", ""),
     ("Pipe", ""),
     ("Edit settings TOML", ""),
+    ("Import settings", ""),
+    ("Export settings", ""),
     ("Reload settings", ""),
     ("Restore", ""),
     ("Workspace trust", ""),
@@ -254,7 +256,7 @@ impl App {
         match cmd {
             "Commands" | "Quick open" | "Open path" | "Open folder" | "Find" | "Go to line"
             | "Select regex" | "Filter selections" | "Pipe" | "Workspace trust" | "Save as"
-            | "Restore" => self.ask(cmd),
+            | "Restore" | "Import settings" | "Export settings" => self.ask(cmd),
             "Edit settings TOML" => {
                 self.settings = false;
                 self.open(brand::home().join("settings.toml"), None, false, false)
@@ -438,6 +440,56 @@ impl App {
                 self.open(p, None, false, false)
             }
             "Save as" if !input.is_empty() => self.save(Some(p), false),
+            "Export settings" if !input.is_empty() => {
+                self.job(true, move || {
+                    match config::export(&brand::home().join("settings.toml"), &p) {
+                        Ok(()) => message(format!("Exported settings to {}", p.display())),
+                        Err(e) => message(e),
+                    }
+                });
+            }
+            "Import settings" if !input.is_empty() => {
+                self.ask("Confirm profile import");
+                self.modal.subject = p;
+            }
+            "Confirm profile import" => {
+                let profile = brand::home().join("settings.toml");
+                let tabs: Vec<_> = self
+                    .tabs
+                    .iter()
+                    .filter_map(|t| t.path.clone().map(|p| (p, t.buf.dirty() || t.saving)))
+                    .collect();
+                self.job(true, move || {
+                    let path = profile.canonicalize().unwrap_or_else(|_| profile.clone());
+                    let open = tabs.iter().find(|(p, _)| p == &path);
+                    if matches!(open, Some((_, true))) {
+                        return message(
+                            "Save or close the modified user settings tab before importing.",
+                        );
+                    }
+                    let refresh = open.is_some();
+                    match config::import(&profile, &subject) {
+                        Ok((settings, backup)) => Box::new(move |app| {
+                            app.apply(settings);
+                            if refresh
+                                && app.tabs.iter().any(|t| {
+                                    t.path.as_ref() == Some(&path) && !t.saving && !t.buf.dirty()
+                                })
+                            {
+                                app.open(path, None, true, false);
+                            }
+                            app.notice(match backup {
+                                Some(path) => format!(
+                                    "Settings imported. Previous profile saved to {}",
+                                    path.display()
+                                ),
+                                None => "Settings loaded".into(),
+                            });
+                        }),
+                        Err(e) => message(e),
+                    }
+                });
+            }
             "New file" | "New directory" | "Move" | "Copy" | "Trash" => {
                 self.file_op(kind, subject, input)
             }

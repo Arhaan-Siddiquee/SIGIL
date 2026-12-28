@@ -183,6 +183,7 @@ pub struct View {
     pub horizontal: usize,
     scroll: f32,
     anchor: Option<usize>,
+    drag_recorded: bool,
     pub follow: bool,
     pub folds: std::collections::BTreeMap<usize, usize>,
     pub marks: BTreeSet<usize>,
@@ -504,6 +505,9 @@ impl View {
             }
             n += 1;
         }
+        if !response.dragged() || response.drag_started() {
+            self.drag_recorded = false;
+        }
         if let Some(pos) = click {
             let m = ctx.input(|i| i.modifiers);
             if self.anchor.is_none() {
@@ -513,16 +517,10 @@ impl View {
             if response.double_clicked() {
                 b.set_selections(vec![keys::word(b, pos)]);
             } else if response.dragged() && m.alt {
-                let r = b.rope();
-                let i = r.char_to_line(a);
-                let j = r.char_to_line(pos);
-                b.select_rectangle(
-                    i,
-                    a - r.line_to_char(i),
-                    j,
-                    pos - r.line_to_char(j),
-                    cfg.tabs,
-                );
+                let (i, start) = b.visual_position(a, cfg.tabs);
+                let (j, end) = b.visual_position(pos, cfg.tabs);
+                let block = b.rectangle(i, start, j, end, cfg.tabs);
+                self.drag_recorded = b.update_drag(block, self.drag_recorded);
             } else if response.clicked() || response.dragged() {
                 let mut ss = if m.alt {
                     b.selections.clone()
@@ -533,7 +531,7 @@ impl View {
                     anchor: a,
                     head: pos,
                 });
-                b.set_selections(ss)
+                self.drag_recorded = b.update_drag(ss, self.drag_recorded);
             }
         }
         if !ctx.input(|i| i.pointer.primary_down()) {

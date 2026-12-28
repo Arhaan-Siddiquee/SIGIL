@@ -30,6 +30,29 @@ The status at top right begins **Restricted**. Only grant session trust to a pro
 
 Use Settings or the Edit settings TOML command. SIGIL_HOME selects a portable configuration folder. Otherwise the app uses the OS configuration directory under sigil. Recovery snapshots can contain private source. Enable **Keep undo after saving** to remember previous revisions between launches. This stores text under the local profile’s undo folder and defaults to off. Use File → Restore after a crash. The optional Agents panel can be compiled out with `--no-default-features` on the editor package.
 
+### Settings in development source
+
+The dev.6 source adds scoped editor preferences, settings transfer and optional local diagnostics. The published dev.5 apps do not include these changes. Use **Settings → Edit TOML** to add rules in your own profile. An example follows.
+
+```toml
+[language.rust]
+tabs = 4
+wrap = false
+
+[workspace."/home/me/projects/app"]
+use_spaces = true
+tabs = 2
+
+[workspace."/home/me/projects/app".language.python]
+tabs = 4
+```
+
+Choose an absolute folder path. Single-quoted TOML keys can contain Windows backslashes. Platform values override global ones. The detected language, nearest configured ancestor directory and its language-specific rule apply in that order. Options are `tabs`, `use_spaces`, `wrap`, `relative`, `ligatures`, `minimap`, `font`, `size` and `line_height`. Rules apply per pane and come from the profile. A downloaded project cannot define them. Use **Reload settings** after external changes.
+
+**Export settings** copies the saved settings including comments to a new path. **Import settings** requests confirmation, validates a TOML file and backs up the previous file next to the active profile before replacing it. Only import a profile you have reviewed. The limit is 1 MiB. This does not transfer credentials, workspace trust, extension files, recovery or AI conversations.
+
+**Settings → Local diagnostics** controls a private event journal. See [privacy and retention](SECURITY.md#local-event-journal).
+
 ## Development
 
 ```sh
