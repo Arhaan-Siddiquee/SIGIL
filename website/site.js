@@ -75,6 +75,7 @@ const captions = {
   editor: ['Ctrl O','Open a file by path. Here SIGIL is editing its own Rust buffer.'],
   cursors: ['Ctrl D','Select a word. Press again to add the next occurrence, then type to edit them together.'],
   palette: ['Ctrl Shift P','Type “history” and press Enter to explore branches of the undo tree.'],
+  review: ['Language', 'Review a TypeScript rename across two files. The checkboxes select each change to save in dev.5.'],
   search: ['Ctrl Shift F','Search across the workspace, then review the matching source excerpts.']
 };
 const shots=all('[data-shot]');

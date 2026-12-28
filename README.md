@@ -4,7 +4,13 @@
 
 SIGIL is an experimental native code editor for local development. Rust, wgpu, winit, egui and COSMIC Text power the desktop shell. The editor can open and save files offline. No account or model is required.
 
-**Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.4/SIGIL-0.1.0-dev.4-windows-x86_64-setup.exe) · [All verified package downloads](https://sigil-editor.vercel.app/#download). Windows and Linux packages are unsigned. Linux users of dev.1 and dev.2 should upgrade for the [D-Bus reliability fix](SECURITY.md). Check the published SHA-256 before installing. The [dev.4 packages](https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.4) passed install and launch tests on Windows Server 2025 x64, Windows 11 ARM64 and Ubuntu 24.04 x64 and ARM64. Intel Mac dev.4 and Apple Silicon [dev.3](https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.3) passed signature verification, DMG mount and opening a Swift file in a fresh profile. The app is not notarized. Detailed interactive tests ran on Debian 13 x64. See [the feature matrix](FEATURE_MATRIX.md) for incomplete workflows and [the test record](PROGRESS.md) for the limits of platform validation. Save backups before trying multi-file operations. The MIT license applies to SIGIL. Dependencies retain their own licenses.
+**Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.5/SIGIL-0.1.0-dev.5-windows-x86_64-setup.exe) · [All 12 packages and checksums](https://sigil-editor.vercel.app/#download) · [Release notes](https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.5).
+
+Dev.5 adds editable references, cross-file rename review and individual hunk selection. Inspect the preview before applying edits. Unchecked changes are dropped on write. Save backups before trying multi-file operations.
+
+The [native checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52319059989) ran on Windows Server 2025 x64, Windows 11 ARM64, Ubuntu 24.04 x64 and ARM64, and macOS 15 on Intel and Apple Silicon. Detailed interactive tests also ran on Debian 13 x64. Windows and Linux packages are unsigned. Mac images have ad hoc signatures without Apple notarization. Check the SHA-256 before installing. Linux users of dev.1 and dev.2 should upgrade for the [D-Bus fix](SECURITY.md).
+
+See [the feature matrix](FEATURE_MATRIX.md) and [test record](PROGRESS.md) for limitations. The MIT license applies to SIGIL. Dependencies retain their own licenses.
 
 ## Run
 

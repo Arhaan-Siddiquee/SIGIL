@@ -61,7 +61,7 @@ with sync_playwright() as p:
         page.keyboard.press('ArrowRight')
         assert page.locator('[data-shot=cursors]').get_attribute('aria-pressed') == 'true'
         assert page.locator('#shortcut').inner_text() == 'Ctrl D'
-        for shot in ('search', 'cursors', 'palette', 'editor'):
+        for shot in ('search', 'review', 'cursors', 'palette', 'editor'):
             page.locator(f'[data-shot={shot}]').click()
             page.wait_for_function('s => {const im = document.querySelector("#shot"); return im.complete && im.naturalWidth > 0 && im.src.endsWith(s+".webp")}', arg=shot)
             assert page.locator('#full-shot').get_attribute('href').endswith(shot + '.webp')
@@ -130,7 +130,11 @@ with sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth') <= width
         assert seen == set(expected)
         page.locator('nav a[href="guide.html"]').click()
+        page.wait_for_load_state('load')
         page.wait_for_selector('#install')
+        page.wait_for_function("getComputedStyle(document.querySelector('main.guide')).maxWidth !== 'none'")
+        assert page.locator('#review h2').inner_text() == "Review a rename"
+        assert page.evaluate("Array.from(document.querySelectorAll('pre')).every(e => e.scrollWidth <= e.clientWidth + 1)")
         assert page.url == urljoin(base, 'guide.html')
         assert page.evaluate('document.documentElement.scrollWidth') <= width
         assert not errors, errors

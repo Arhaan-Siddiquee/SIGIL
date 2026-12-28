@@ -60,3 +60,26 @@ Five release launches with the same X11 software Vulkan harness took 517.14, 554
 During a separate [local model review](crates/agent/README.md#local-inference-through-the-desktop) the editor process showed 99,904 KiB RSS after undo. The separately launched llama.cpp server with Qwen2.5-Coder-0.5B-Instruct Q4_K_M showed 618,152 KiB RSS. These are individual snapshots. Neither measures private or GPU memory.
 
 The downloaded dev.4 Linux x64 DEB opened a 3,221,225,481-byte sparse fixture on X11, located the marker at byte 262,144 and rejected modification and save. Peak RSS was 94,204 KiB. This exercises paging and read-only enforcement, not a full scan of populated 3 GiB content.
+
+## 0.1.0-dev.5
+
+Release 46b80cb on Debian 13 x86-64, Linux 6.18.64, glibc 2.41, Intel Xeon Platinum 8573C VM, Rust 1.101.0, default release profile, 1400×900 Xvfb with Mesa llvmpipe 25.0.7 Vulkan. These figures are specific to software rendering. Different hardware and host load prevent a direct speed comparison with earlier versions.
+
+**Startup measurement correction.** Previous tables labeled the return of xdotool search as window map time. This includes the delay until xdotool next checks for a matching window. The original harness returned 509.70, 532.02, 579.52, 531.28 and 528.82 ms on dev.5. Its median of 531.28 ms is an upper bound. To isolate the delay, run `python3 scripts/x11-launch.py --runs 5` on an isolated X11 display with python-xlib and xdotool. It measures all three events for the same process from just before launch.
+
+Launch | X11 MapNotify ms | Painted menu pixels ms | xdotool result ms
+---|---|---|---
+1 | 174.01 | 189.46 | 508.24
+2 | 178.49 | 189.70 | 507.72
+3 | 174.54 | 181.87 | 509.99
+4 | 176.97 | 181.14 | 513.09
+5 | 165.51 | 168.61 | 508.04
+Median | 174.54 | 181.87 | 508.24
+
+The menu probe requires over 20 distinct byte values in the menu region of the mapped SIGIL window. This detects painted pixels. File loading, hardware scanout and cold-cache performance require separate checks. The five original harness launches used 88,828, 88,300, 88,536, 88,516 and 88,280 KiB RSS, median 88,516 KiB (86.4 MiB). No child processes or additional CPU ticks were measured in the five-second idle samples. Short samples do not rule out periodic wakeups. The separate X11 input probe confirmed 40 saved characters, with input-to-changed-pixels p50 45.342 ms, p95 49.357 ms and p99 52.138 ms. Some desktop checks overlapped. These observations do not establish 120 Hz performance.
+
+**Large files.** `python3 scripts/x11-large.py target/release/sigil-editor --dense` wrote and flushed 3,221,225,481 bytes of real text under a disk-backed TMPDIR. Find reached byte 3,220,176,896. Peak process RSS was 95,488 KiB. The sparse counterpart peaked at 95,024 KiB. The GUI displayed the expected new viewport and rejected edit and save on both. Return to OCR confirmation took 2.20 and 1.99 seconds respectively, including test delays and OCR. OS file caches were warm.
+
+**Workspace.** `scripts/x11-rust-workspace.py` took a scratch copy of every regular Rust and TOML source from rust-lang/rust at 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25, 40,220 files with 148,062,595 bytes. It opened the folder and rustc_driver source, saved an edit, undid and resaved it byte for byte and opened rustc_middle by path. Peak editor RSS was 114,268 KiB. The project ran without trust or a language server. The test does not cover compiling the Rust compiler or navigating beyond the 50,000-entry explorer cap.
+
+**Repeated edits.** `python3 scripts/x11-stability.py --cycles 180` exercised a temporary Rust file on X11 for 198.1 seconds. It verified bytes after each save and after each undo and resave. Sampled open descriptors remained at 10, threads at 29 and children at zero. Median RSS for the first and last five cycles was 96,180 and 96,656 KiB respectively. Peak sampled RSS was 96,660 KiB. Undo history is retained. This short exercise cannot establish absence of leaks.
