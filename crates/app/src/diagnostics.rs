@@ -64,8 +64,7 @@ fn journal(dir: &Path, days: u8, now: u64, action: Action) -> io::Result<String>
     if !regular(&guard)? {
         options.create_new(true);
     }
-    let lock = options.open(guard)?;
-    lock.try_lock().map_err(io::Error::from)?;
+    let _lock = crate::config::ProfileLock::acquire(options.open(guard)?)?;
     let file = dir.join(NAME);
     let mut entries = std::collections::VecDeque::new();
     let mut original = String::new();

@@ -29,6 +29,10 @@ The Linux offline smoke test observes dynamically linked connect, sendto and sen
 
 The Linux packages for dev.1 and dev.2 use upstream zbus 5.19.0. A local D-Bus peer can interrupt message processing in affected versions. Consult [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). The dev.3 source contains a [compatibility backport](vendor/README.md) and tests. Windows and Apple Silicon dev.2 software inventories do not contain zbus. Use only published packages from the [release page](https://github.com/Arhaan-Siddiquee/SIGIL/releases).
 
+## Local extension grants
+
+Dev.6 stores local extension copies and grants in the profile. Install and update start disabled. The user enables selection access separately. An enabled transform runs on request. The host checks its manifest and BLAKE3 digest before passing selections to the isolated guest and again before returning a result. Grant changes in another window require a refresh to update the list. A writable profile is a trust boundary. Keep it outside untrusted repositories. The Lua profile script is trusted local code and runs only on explicit invocation in a trusted workspace.
+
 ## Local event journal
 
 In dev.6 source, the top-level TOML setting `log_days` defaults to 0. It accepts 1–90 days when enabled. SIGIL records an epoch timestamp and a fixed event code for session startup, local file problems, recovery, settings rejection, conflicts and interrupted workers. No arbitrary error strings, workspace paths, document names, selections, shell output, credentials or identifiers can be supplied to the event sink. Data stays in `diagnostics-v1.log` in the profile and is never automatically sent elsewhere. Crash recovery files and session paths remain separate.

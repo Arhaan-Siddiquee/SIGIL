@@ -161,6 +161,22 @@ impl Settings {
         }
     }
 }
+/// Release the advisory lock before closing the handle. During a concurrent
+/// subprocess launch, a transient duplicate can outlive the owner's close.
+pub(crate) struct ProfileLock(fs::File);
+
+impl ProfileLock {
+    pub(crate) fn acquire(file: fs::File) -> io::Result<Self> {
+        file.try_lock().map_err(io::Error::from)?;
+        Ok(Self(file))
+    }
+}
+impl Drop for ProfileLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 pub fn atomic(p: &Path, data: &[u8]) -> io::Result<()> {
     use std::io::Write;
     let dir = p.parent().ok_or(io::ErrorKind::InvalidInput)?;

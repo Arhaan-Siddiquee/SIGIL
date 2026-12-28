@@ -156,6 +156,9 @@ impl App {
     fn apply(&mut self, s: Settings) {
         self.keys.reset(&s.mode);
         self.diagnostics.days = s.log_days;
+        if s.keys.keys().any(|k| k.starts_with("Extension / ")) {
+            self.ensure_extensions();
+        }
         self.cfg = s;
         self.style_dirty = true;
     }

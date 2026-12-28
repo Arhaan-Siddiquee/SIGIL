@@ -81,6 +81,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Debug", ""),
     ("Services", ""),
     ("Automation", ""),
+    ("Run profile script", ""),
     ("Close panel", ""),
     ("Pin tab", ""),
     ("Standard", ""),
@@ -141,6 +142,9 @@ pub fn reveal(p: PathBuf) -> Result<(), String> {
 }
 impl App {
     pub fn ask(&mut self, name: &str) {
+        if name == "Commands" {
+            self.ensure_extensions();
+        }
         let input = match name {
             "Save as" => self
                 .tabs
@@ -165,7 +169,7 @@ impl App {
     }
     pub fn shortcuts(&mut self, ctx: &Context) {
         let mut found = None;
-        for &(name, default) in COMMANDS {
+        for (name, default) in self.automation.commands() {
             let binding = self.cfg.keys.get(name).map_or(default, String::as_str);
             if let Some(sc) = shortcut(binding)
                 && ctx.input_mut(|i| {
@@ -191,12 +195,12 @@ impl App {
                     true
                 })
             {
-                found = Some(name);
+                found = Some(name.to_owned());
                 break;
             }
         }
         if let Some(cmd) = found {
-            self.command(cmd, ctx)
+            self.command(&cmd, ctx)
         }
     }
     pub fn close_tab(&mut self, i: usize) {
@@ -242,6 +246,10 @@ impl App {
         }
     }
     pub fn command(&mut self, cmd: &str, ctx: &Context) {
+        if let Some(name) = cmd.strip_prefix("Extension / ") {
+            self.run_installed(name);
+            return;
+        }
         if TOOLS.contains(&cmd) {
             if self.bottom == cmd && !self.focus_only && !self.zen {
                 self.bottom.clear();
@@ -262,6 +270,7 @@ impl App {
                 self.open(brand::home().join("settings.toml"), None, false, false)
             }
             "Reload settings" => self.reload_config(),
+            "Run profile script" => self.run_profile_script(),
             "New" => self.add(Buffer::new(""), None, None, false),
             "New window" => {
                 self.job(false, || {

@@ -1105,7 +1105,7 @@ impl App {
             if list{
                 let q=&self.modal.input;
                 let mut matches:Vec<(usize,String,String)>=if kind=="Commands"{
-                    COMMANDS.iter().filter_map(|(name,key)|fuzzy(name,q).map(|cost|(cost,name.to_string(),self.cfg.keys.get(*name).map_or_else(||key.to_string(),String::clone)))).collect()
+                    self.automation.commands().filter_map(|(name,key)|fuzzy(name,q).map(|cost|(cost,name.to_string(),self.cfg.keys.get(name).map_or_else(||key.to_string(),String::clone)))).collect()
                 }else{
                     self.files.iter().filter(|(_,dir)|!*dir).filter_map(|(p,_)|{let path=p.strip_prefix(&root).unwrap_or(p).to_string_lossy();fuzzy(&path,q).map(|score|(score,path.to_string(),String::new()))}).collect()
                 };
@@ -1142,6 +1142,7 @@ impl App {
         }
     }
     fn preferences(&mut self, ctx: &Context) {
+        self.ensure_extensions();
         let mut edit = false;
         let mut view_log = false;
         let mut transfer = None;
@@ -1231,7 +1232,7 @@ impl App {
                 });
                 ui.collapsing("Keyboard shortcuts", |ui| {
                     ui.weak("Ctrl uses Command on macOS. Empty shortcuts disable the default.");
-                    for &(name, default) in COMMANDS {
+                    for (name, default) in self.automation.commands() {
                         ui.horizontal(|ui| {
                             let mut binding = cfg
                                 .keys
@@ -1283,10 +1284,11 @@ impl App {
         }
     }
     fn help_view(&mut self, ctx: &Context) {
+        self.ensure_extensions();
         Window::new("SIGIL  /  Keyboard guide").open(&mut self.help).default_height(450.).vscroll(true).show(ctx,|ui|{
             ui.label("Drop a file or directory, or enter its path. Click a gutter number to bookmark. Alt-click adds cursors. Alt-drag selects a rectangle. Ctrl+D adds the next match.");
             ui.label("Vim supports i, Esc, hjkl, v, V, dd, diw, p, u, / and :w. Select mode uses % then s for regex selections. Switch modes from the status bar.");
-            ui.separator();Grid::new("bindings").striped(true).show(ui,|ui|for &(name,key)in COMMANDS{ui.label(name);ui.monospace(self.cfg.keys.get(name).map_or(key,String::as_str));ui.end_row();});
+            ui.separator();Grid::new("bindings").striped(true).show(ui,|ui|for (name,key)in self.automation.commands(){ui.label(name);ui.monospace(self.cfg.keys.get(name).map_or(key,String::as_str));ui.end_row();});
         });
     }
 }

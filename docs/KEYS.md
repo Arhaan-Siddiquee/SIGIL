@@ -2,6 +2,8 @@
 
 Press F1 for the keyboard guide and Ctrl+Shift+P for commands. Command replaces Ctrl for standard application bindings on macOS. Alt-click adds cursors, Alt-drag selects a rectangle, Ctrl+D adds the next match and Ctrl+U undoes a selection change. Switch between Standard, Vim and Select via the status bar.
 
+In dev.6, enable an installed selection transform and look for `Extension / Name` in the palette or shortcut editor. `Run profile script` reads transform.lua again for each explicit invocation in a trusted workspace. See the [example bindings](EXTENSIONS.md).
+
 The following modal commands are a subset. The key interpreter is in crates/app/src/keys.rs. Use `cargo test -p sigil-editor keys::tests` to run its compatibility fixtures.
 
 Mode | Examples

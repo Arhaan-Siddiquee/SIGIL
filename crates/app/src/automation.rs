@@ -9,6 +9,7 @@ use std::{
     thread,
 };
 use wasmi::{Config, Engine, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
+mod registry;
 
 const CAP: usize = 2 * 1024 * 1024;
 fn text(e: impl ToString) -> String {
@@ -129,7 +130,7 @@ fn lua_transform(
         })
         .collect()
 }
-#[derive(Clone, Default, Deserialize, Debug)]
+#[derive(Clone, Default, Deserialize, Debug, serde::Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Extension {
     api: u32,
@@ -146,6 +147,8 @@ pub struct Automation {
     module: Vec<u8>,
     script: String,
     log: String,
+    installed: registry::Library,
+    loading: bool,
 }
 fn load_extension(dir: &Path) -> Result<(Extension, Vec<u8>), String> {
     let read_file = |name: &str| -> Result<Vec<u8>, String> {
@@ -158,14 +161,7 @@ fn load_extension(dir: &Path) -> Result<(Extension, Vec<u8>), String> {
     let manifest: Extension =
         toml::from_str(&String::from_utf8(read_file("extension.toml")?).map_err(text)?)
             .map_err(text)?;
-    if manifest.api != 1
-        || manifest.name.trim().is_empty()
-        || manifest.capabilities != ["selection"]
-    {
-        return Err(
-            "Expected SDK v1 and only selection capability. All other grants denied.".into(),
-        );
-    }
+    registry::validate(&manifest)?;
     let module = if dir.join("module.wasm").exists() {
         read_file("module.wasm")?
     } else {
@@ -173,6 +169,9 @@ fn load_extension(dir: &Path) -> Result<(Extension, Vec<u8>), String> {
             .map_err(text)?
             .into_owned()
     };
+    if module.len() > CAP {
+        return Err("Compiled module exceeds 2 MiB".into());
+    }
     wasm_transform(&module, &[], &AtomicBool::new(false))?;
     Ok((manifest, module))
 }
@@ -221,12 +220,23 @@ fn wasm_transform(
         })
         .collect()
 }
+fn profile_script(path: &Path) -> Result<String, String> {
+    if !path.symlink_metadata().map_err(text)?.is_file() {
+        return Err("Expected a regular transform.lua in the profile.".into());
+    }
+    String::from_utf8(read(fs::File::open(path).map_err(text)?)?).map_err(text)
+}
 enum Transform {
     Pipe(String),
     Script(String),
+    Profile,
     Wasm(Vec<u8>),
+    Installed(registry::Entry),
 }
 impl App {
+    pub(crate) fn run_profile_script(&mut self) {
+        self.transform(Transform::Profile);
+    }
     pub fn pipe(&mut self, cmd: &str) {
         if !cmd.trim().is_empty() {
             self.transform(Transform::Pipe(cmd.into()))
@@ -234,7 +244,12 @@ impl App {
     }
     fn transform(&mut self, mode: Transform) {
         let root = self.root();
-        if !self.trusted && matches!(mode, Transform::Pipe(_) | Transform::Script(_)) {
+        if !self.trusted
+            && matches!(
+                mode,
+                Transform::Pipe(_) | Transform::Script(_) | Transform::Profile
+            )
+        {
             self.notice("Trust the workspace before running local commands.");
             return;
         }
@@ -275,7 +290,12 @@ impl App {
                         .collect()
                 }
                 Transform::Script(code) => lua_transform(&code, &input, cancel.clone()),
+                Transform::Profile => profile_script(&brand::home().join("transform.lua"))
+                    .and_then(|code| lua_transform(&code, &input, cancel.clone())),
                 Transform::Wasm(bytes) => wasm_transform(&bytes, &input, &cancel),
+                Transform::Installed(entry) => {
+                    registry::apply(&brand::home(), &entry, &input, &cancel)
+                }
             };
             Box::new(move |app| match result {
                 Err(e) => {
@@ -301,6 +321,7 @@ impl App {
     }
     pub fn automation_panel(&mut self, ui: &mut egui::Ui) {
         let mut op = None;
+        let mut change = None;
         egui::ScrollArea::vertical().show(ui,|ui|{
             ui.horizontal_wrapped(|ui|{
                 if ui.button("Pipe selections").clicked(){self.ask("Pipe")}
@@ -310,16 +331,19 @@ impl App {
             let a=&mut self.automation;
             ui.horizontal_wrapped(|ui|{
                 ui.add(egui::TextEdit::singleline(&mut a.path).hint_text("Extension directory"));
-                if ui.button("Load / update").clicked(){op=Some(0)}
+                if ui.add_enabled(!a.loading, egui::Button::new("Load / update")).clicked(){op=Some(0)}
+                if a.loading {ui.label("Checking module…");}
             });
             if let Some(ext)=&a.manifest{
                 ui.horizontal_wrapped(|ui|{
                     ui.label(&ext.name);ui.label(&ext.description);ui.weak("Selection access only");
-                    ui.checkbox(&mut a.enabled,"Enabled");
+                    ui.checkbox(&mut a.enabled,"Session access");
                     if ui.add_enabled(a.enabled,egui::Button::new("Apply")).clicked(){op=Some(1)}
                     if ui.button("Unload").clicked(){op=Some(2)}
                 });
             }
+            change=a.installed.show(ui,a.manifest.as_ref(),&a.module);
+            if !a.log.is_empty() {ui.monospace(&a.log);}
             ui.separator();
             ui.strong("Trusted Lua");
             ui.weak("Code runs locally with your permissions. Define function transform(text, index) and return a string. Every run reloads this source.");
@@ -328,17 +352,23 @@ impl App {
                 if ui.button("Read transform.lua").clicked(){op=Some(3)}
                 if ui.button("Save transform.lua").clicked(){op=Some(4)}
                 if ui.add_enabled(self.trusted,egui::Button::new("Run on selections")).clicked(){op=Some(5)}
+                if ui.add_enabled(self.trusted,egui::Button::new("Run profile script")).on_hover_text("Read the saved transform.lua from disk and run it on the selection").clicked(){op=Some(6)}
             });
-            ui.monospace(&a.log);
         });
+        if let Some(action) = change {
+            self.registry_action(action);
+        }
         let p = brand::home().join("transform.lua");
         match op {
             Some(0) => {
+                self.automation.installed.clear_confirmation();
                 let path = PathBuf::from(&self.automation.path);
-                self.job(false, move || {
+                self.automation.loading = self.job(false, move || {
                     let r = load_extension(&path);
                     Box::new(move |app| {
                         let a = &mut app.automation;
+                        a.installed.clear_confirmation();
+                        a.loading = false;
                         match r {
                             Ok((ext, bytes)) => {
                                 a.module = bytes;
@@ -346,20 +376,26 @@ impl App {
                                 a.enabled = false;
                                 a.log = "Loaded. Review and enable to grant access.".into()
                             }
-                            Err(e) => a.log = e,
+                            Err(e) => {
+                                a.manifest = None;
+                                a.enabled = false;
+                                a.module.clear();
+                                a.log = e;
+                            }
                         }
                     })
                 });
             }
             Some(1) => self.transform(Transform::Wasm(self.automation.module.clone())),
             Some(2) => {
+                self.automation.installed.clear_confirmation();
                 self.automation.manifest = None;
                 self.automation.module.clear();
                 self.automation.enabled = false;
             }
             Some(3) => {
                 self.job(true, move || -> Reply {
-                    match fs::read_to_string(p) {
+                    match profile_script(&p) {
                         Ok(s) => Box::new(move |app| app.automation.script = s),
                         Err(e) => message(e),
                     }
@@ -373,6 +409,7 @@ impl App {
                 });
             }
             Some(5) => self.transform(Transform::Script(self.automation.script.clone())),
+            Some(6) => self.run_profile_script(),
             _ => (),
         }
     }

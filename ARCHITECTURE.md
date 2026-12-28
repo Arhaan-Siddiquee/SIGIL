@@ -10,7 +10,7 @@ The Rust workspace uses stable Cargo and one desktop renderer. The static site u
 - `crates/language` maintains an incremental Tree-sitter tree and communicates with user-installed LSP, DAP and BSP peers over framed stdio. Edits apply to a matching document revision. Multi-document server edits are refused. Third-party parsers run in process.
 - `crates/workbench` handles PTYs, VT screen state, Git, task dependencies, pack discovery, previews and remote Mac commands. Shells, Git hooks and project tools use the local account. Desktop web previews launch as separate platform-specific helpers on request.
 - `crates/notebook` parses ordinary source and result blocks, exports documents and invokes trusted runtimes. `crates/agent` accepts explicit context and returns validated proposals to the search editor. Both have their own cancellation and input checks.
-- `app/automation` hosts restricted core Wasm transforms and trusted Lua. `crates/services` hosts three bundled Wasm policy modules and separate Rust drivers for database, HTTP and test operations.
+- `app/automation` hosts restricted core Wasm transforms and trusted Lua. The profile registry checks bounded local packages on a worker. Writes take a profile lock. The command palette only indexes enabled transforms and each invocation verifies the stored grant again. `crates/services` hosts three bundled Wasm policy modules and separate Rust drivers for database, HTTP and test operations.
 
 ## Runtime boundaries
 
