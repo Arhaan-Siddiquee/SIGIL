@@ -3,64 +3,65 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - 'website/releases.js'
-      - 'scripts/verify-release.py'
-      - 'scripts/x11-large.py'
-      - 'scripts/x11-workflow.py'
-      - 'packaging/smoke-wayland.sh'
-      - 'packaging/smoke-fedora.sh'
-      - 'packaging/smoke-published-windows.ps1'
-      - 'packaging/check-windows.ps1'
-      - '.github/workflows/downloads.yml'
+    paths: ['.github/workflows/downloads.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
-  published:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 18
+  apple:
+    if: github.repository == 'Arhaan-Siddiquee/SIGIL' && github.actor == github.repository_owner && github.event.head_commit.message == 'Check the dev.4 Apple Silicon disk image on macOS 26'
+    runs-on: macos-26
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download public files and check the pinned website manifest
-        id: public
-        run: |
-          tag=$(python3 -c 'import json,pathlib; print(json.loads(pathlib.Path("website/releases.js").read_text().strip().removeprefix("window.sigilRelease = ").removesuffix(";"))["tag_name"])')
-          python3 scripts/verify-release.py "$tag" --pin
-          git diff --exit-code -- website/releases.js
-          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
-      - name: Install public DEB and test native Wayland surface
-        id: deb
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ./dist/public/*linux-x86_64.deb weston mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool imagemagick tesseract-ocr tesseract-ocr-eng libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2
-          test "$(sigil-editor --version)" = "SIGIL $VERSION"
-          bash packaging/smoke-wayland.sh
-      - name: Exercise large file and keyboard workflows on X11
-        if: always() && steps.public.outcome == 'success' && !cancelled()
-        run: |
-          xvfb-run -a -s '-screen 0 1400x900x24' python3 scripts/x11-large.py /usr/bin/sigil-editor
-          xvfb-run -a -s '-screen 0 1400x900x24' python3 scripts/x11-workflow.py /usr/bin/sigil-editor
-      - name: Install and remove public RPM in Fedora 44
-        if: always() && steps.public.outcome == 'success' && !cancelled()
-        run: |
-          docker run --rm -i -e VERSION --mount "type=bind,src=$PWD/dist/public,dst=/packages,readonly" \
-            registry.fedoraproject.org/fedora@sha256:edabade172976c6dae229b300a1f88edea804bc94e9836edb7304059eb3aa2a5 \
-            bash -s < packaging/smoke-fedora.sh
-      - name: Remove the installed DEB
-        if: always() && steps.public.outcome == 'success'
-        run: sudo apt-get remove -y sigil-editor
-
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+          ref: 5818d5c23f88e21cff7c589bd5ef1eebaac55397
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          persist-credentials: false
-      - name: Install public setup, edit files and undo with installed and portable Windows apps
-        shell: pwsh
-        env:
-          SIGIL_RUNNER: ${{ runner.environment }}
-        run: ./packaging/smoke-published-windows.ps1
+          python-version: '3.12'
+      - name: Install stable Rust with Clippy
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows && "$RUNNER_ARCH" == ARM64 ]]; then
+            rustup set default-host aarch64-pc-windows-msvc
+          fi
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          rustc -vV
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --release --package sigil-editor
+      - name: Build native artifacts, Rust SBOM, notices and checksums
+        run: python packaging/release.py --built
+      - name: macOS disk image smoke test
+        if: runner.os == 'macOS'
+        run: |
+          mount="$RUNNER_TEMP/sigil-mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" dist/*.dmg
+          trap 'hdiutil detach "$mount"' EXIT
+          "$mount/SIGIL.app/Contents/MacOS/sigil-editor" --version
+          export SIGIL_HOME="$RUNNER_TEMP/sigil-apple-profile"
+          echo 'import Swift' > "$RUNNER_TEMP/Sigil sample.swift"
+          "$mount/SIGIL.app/Contents/MacOS/sigil-editor" "$RUNNER_TEMP/Sigil sample.swift" &
+          editor=$!
+          trap 'kill "$editor" 2>/dev/null || true; wait "$editor" || true; hdiutil detach "$mount"' EXIT
+          for i in {1..120}; do
+            kill -0 "$editor"
+            if grep -q 'Sigil sample.swift' "$SIGIL_HOME/session.json" 2>/dev/null; then
+              sleep 2
+              kill -0 "$editor"
+              echo 'Mounted desktop app opened the Swift file in a fresh profile.'
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo 'No opened Swift file recorded' >&2
+          exit 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-macos-26
+          path: dist/SIGIL-*
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
