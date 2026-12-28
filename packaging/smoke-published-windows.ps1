@@ -10,8 +10,13 @@ $raw = Get-Content website/releases.js -Raw
 $release = ($raw -replace '^window\.sigilRelease = ', '' -replace ';\s*$', '') | ConvertFrom-Json
 $tag = $release.tag_name
 if ($tag -notmatch '^v\d+\.\d+\.\d+(-[a-z0-9.-]+)?$') { throw "Invalid version" }
+$cpu = switch ($env:RUNNER_ARCH) {
+    'ARM64' { 'aarch64' }
+    'X64' { 'x86_64' }
+    default { throw 'Unsupported CPU' }
+}
 function Receive-Preview([string]$suffix) {
-    $name = "SIGIL-$($tag.Substring(1))-windows-x86_64-$suffix"
+    $name = "SIGIL-$($tag.Substring(1))-windows-$cpu-$suffix"
     $asset = @($release.assets | Where-Object name -CEQ $name)
     $url = "https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/$tag/$name"
     if ($asset.Count -ne 1 -or $asset[0].browser_download_url -cne $url) { throw "Bad release link for $name" }

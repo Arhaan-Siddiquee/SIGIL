@@ -1,89 +1,78 @@
 name: Published desktop downloads
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/downloads.yml']
+    paths:
+      - 'website/releases.js'
+      - 'scripts/verify-release.py'
+      - 'scripts/x11-panes.py'
+      - 'scripts/x11-large.py'
+      - 'scripts/x11-workflow.py'
+      - 'packaging/smoke-wayland.sh'
+      - 'packaging/smoke-fedora.sh'
+      - 'packaging/smoke-published-windows.ps1'
+      - 'packaging/check-windows.ps1'
+      - '.github/workflows/downloads.yml'
 permissions:
-  actions: read
   contents: read
 jobs:
-  promote:
-    if: >-
-      github.repository == 'Arhaan-Siddiquee/SIGIL' &&
-      github.event.repository.private == false &&
-      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      github.event.head_commit.message == 'Publish dev.4 for the five verified targets from run 52168023602'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      actions: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: Arhaan-Siddiquee/SIGIL
-      BASE: 5818d5c23f88e21cff7c589bd5ef1eebaac55397
-      RUN: '52168023602'
-      TAG: v0.1.0-dev.4
+  published:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 5818d5c23f88e21cff7c589bd5ef1eebaac55397
           persist-credentials: false
-      - name: Check source and successful native gates
+      - name: Download public files and check the pinned website manifest
+        id: public
         run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$BASE"
-          gh api "repos/$GH_REPO/compare/$BASE...$GITHUB_SHA" > changes.json
-          jq -e --arg base "$BASE" '.merge_base_commit.sha==$base and [.files[].filename]==[".github/workflows/downloads.yml"]' changes.json
-          gh api "repos/$GH_REPO/actions/runs/$RUN" > run.json
-          jq -e --arg sha "$BASE" '.head_sha==$sha and .head_branch=="main" and .event=="push" and .path==".github/workflows/ci.yml" and .head_repository.full_name=="Arhaan-Siddiquee/SIGIL"' run.json
-          gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/1/jobs?per_page=100" > jobs.json
-          jq -e '.jobs[] | select(.id==161316443521 and .name=="policy" and .conclusion=="success") | .id' jobs.json
-          mkdir dist
-          retrieve() {
-            jq -e --argjson id "$1" '.jobs[] | select(.id==$id and .conclusion=="success") | .name' jobs.json
-            gh api "repos/$GH_REPO/actions/artifacts/$2" > file.json
-            jq -e --arg sha "$BASE" --argjson run "$RUN" --arg name "$3" --arg digest "sha256:$4" '.name==$name and .digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$sha and .expired==false' file.json
-            gh api "repos/$GH_REPO/actions/artifacts/$2/zip" > target.zip
-            echo "$4  target.zip" | sha256sum -c -
-            unzip -n -q target.zip -d dist
-          }
-          retrieve 161316443967 18000396427 native-macos-15-intel 91a5c5c4307862cd25c7119eddfa4abcd791868b7f1d16b2f33d1d0fe5ee188d
-          retrieve 161316444071 18000100452 native-windows-2025 c6fb1d37de5069e926d5e9a292073e08c4667c46abf30be13904ebd6c4c62cb8
-          retrieve 161316444115 17999995962 native-ubuntu-24.04 c8046421fd0d3c5fe86b972a577e806835ae05855a08efae1e570cf06343e879
-          retrieve 161316443842 17999837177 native-windows-11-arm 30df0a0b63d78cd94e65eec1817f1064f60c2f93d2b74b4c08f5f6a43749ca22
-          retrieve 161316443931 17998907991 native-ubuntu-24.04-arm 6043b706058eaa3f63a506afdcb7f5a1ca494597c76722335b63b67d48ea4be5
-          cd dist
-          for prefix in SIGIL-0.1.0-dev.4-{windows-{x86_64,aarch64},linux-{x86_64,aarch64},macos-x86_64}; do
-            sha256sum -c "$prefix-SHA256SUMS.txt"
-            test -s "$prefix.cdx.json" && test -s "$prefix-NOTICES.txt"
-            case "$prefix" in
-              *linux*) test -s "$prefix.deb"; test -s "$prefix.rpm"; test -s "$prefix.AppImage" ;;
-              *windows*) test -s "$prefix-setup.exe"; test -s "$prefix-portable.zip" ;;
-              *macos*) test -s "$prefix.dmg" ;;
-            esac
-          done
-          test "$(find . -type f | wc -l)" -eq 26
-      - name: Publish the confirmed prerelease without replacing any existing assets
+          tag=$(python3 -c 'import json,pathlib; print(json.loads(pathlib.Path("website/releases.js").read_text().strip().removeprefix("window.sigilRelease = ").removesuffix(";"))["tag_name"])')
+          python3 scripts/verify-release.py "$tag" --pin
+          git diff --exit-code -- website/releases.js
+          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
+      - name: Install public DEB and test native Wayland surface
+        id: deb
         run: |
-          set -euo pipefail
-          if gh release view "$TAG" --json tagName >/dev/null 2>&1; then
-            echo 'Version already exists. Leaving all assets unchanged.'
-            exit 0
-          fi
-          cat > notes.md <<'NOTES'
-          **Development preview** with nested editor panes, remembered layout and focus mode. Use backups for important work.
+          cpu=$(uname -m)
+          [[ "$cpu" == "aarch64" || "$cpu" == "x86_64" ]]
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ./dist/public/*linux-"$cpu".deb python3-xlib weston mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool imagemagick tesseract-ocr tesseract-ocr-eng libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2
+          test "$(sigil-editor --version)" = "SIGIL $VERSION"
+          bash packaging/smoke-wayland.sh
+      - name: Exercise large file and keyboard workflows on X11
+        if: always() && steps.public.outcome == 'success' && !cancelled()
+        run: |
+          xvfb-run -a -s '-screen 0 1400x900x24' /usr/bin/python3 scripts/x11-panes.py /usr/bin/sigil-editor
+          xvfb-run -a -s '-screen 0 1400x900x24' python3 scripts/x11-large.py /usr/bin/sigil-editor
+          xvfb-run -a -s '-screen 0 1400x900x24' python3 scripts/x11-workflow.py /usr/bin/sigil-editor
+      - name: Install and remove public RPM in Fedora 44
+        if: runner.arch == 'X64' && always() && steps.public.outcome == 'success' && !cancelled()
+        run: |
+          docker run --rm -i -e VERSION --mount "type=bind,src=$PWD/dist/public,dst=/packages,readonly" \
+            registry.fedoraproject.org/fedora@sha256:edabade172976c6dae229b300a1f88edea804bc94e9836edb7304059eb3aa2a5 \
+            bash -s < packaging/smoke-fedora.sh
+      - name: Remove the installed DEB
+        if: always() && steps.public.outcome == 'success'
+        run: sudo apt-get remove -y sigil-editor
 
-          - **Windows x64 and ARM64** · Choose Setup or extract the portable ZIP and run Portable.cmd. Unsigned builds may trigger SmartScreen.
-          - **Linux x64 and ARM64** · Select the matching DEB, RPM or AppImage. Unsigned builds. The DEB passed install, X11 editing and uninstall checks.
-          - **macOS** · Download the DMG matching your processor. The Intel build passed a mounted application launch test. These are ad hoc signatures without Apple notarization. Apple Silicon users can use [the tested dev.3 image](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.3/SIGIL-0.1.0-dev.3-macos-aarch64.dmg) if an updated image is unavailable.
-
-          Binaries were built from 5818d5c. The release tag changes only the publication workflow. Check the SHA-256 for your platform before installing. [Guide](https://sigil-editor.vercel.app/guide.html#install) · [Source and tests](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52168023602) · [Current limitations](https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/FEATURE_MATRIX.md)
-          NOTES
-          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title 'SIGIL 0.1.0-dev.4 · Nested editor panes' --notes-file notes.md
-      - name: Download published files, check inventory graphs, and print verified manifest
-        run: |
-          set -euo pipefail
-          gh release view "$TAG" --json isDraft,isPrerelease | jq -e '.isDraft==false and .isPrerelease==true'
-          python3 scripts/verify-release.py "$TAG" --pin
-          sed -n '1,$p' website/releases.js
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install public setup, edit files and undo with installed and portable Windows apps
+        shell: pwsh
+        env:
+          SIGIL_RUNNER: ${{ runner.environment }}
+        run: ./packaging/smoke-published-windows.ps1

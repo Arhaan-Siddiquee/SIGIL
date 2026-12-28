@@ -112,6 +112,10 @@ function setupDownloads() {
   let selected = detected || 'windows';
   const names={windows:'Windows', macos:'macOS', linux:'Linux'};
   let current = window.sigilRelease;
+  const processor = $('#architecture');
+  const archName = (os,cpu) => os==='macos' ? (cpu==='aarch64' ? 'Apple Silicon' : 'Intel x64')
+    : cpu==='aarch64' ? 'ARM64' : 'x64';
+  const requestedCPU = /arm64|aarch64/i.test(navigator.platform || '') ? 'aarch64' : 'x86_64';
   const labels={'-setup.exe':'Installer', '-portable.zip':'Portable ZIP', '.dmg':'Disk image', '.deb':'Debian / Ubuntu', '.rpm':'RPM', '.AppImage':'AppImage'};
   const matcher=/^SIGIL-([0-9a-z.-]+)-(windows|linux|macos)-(x86_64|aarch64)(-setup\.exe|-portable\.zip|\.dmg|\.deb|\.rpm|\.AppImage)$/;
   function packages(release) {
@@ -122,8 +126,17 @@ function setupDownloads() {
       const m=a.name.match(matcher);
       if(!m || m[1]!==release.tag_name.slice(1) || a.browser_download_url!==base+release.tag_name+'/'+a.name ||
           !Number.isSafeInteger(a.size) || !(a.size>0) || !/^sha256:[0-9a-f]{64}$/.test(a.digest))return [];
-      return [{...a,os:m[2],arch:m[3]==='x86_64'?'x64':m[2]==='macos'?'Apple Silicon':'ARM64',format:m[4]}];
+      return [{...a,version:release.tag_name,os:m[2],cpu:m[3],arch:archName(m[2],m[3]),format:m[4]}];
     }).sort((a,b)=>Object.keys(labels).indexOf(a.format)-Object.keys(labels).indexOf(b.format));
+  }
+  function availablePackages() {
+    const files = packages(current);
+    // Only offer the previously tested Apple Silicon build until a current DMG exists.
+    if (current?.prerelease && !files.some(f=>f.os==='macos' && f.cpu==='aarch64')) {
+      const earlier=packages(window.sigilEarlier).find(f=>f.os==='macos' && f.cpu==='aarch64');
+      if (earlier) files.push(earlier);
+    }
+    return files;
   }
   // No FileReader, file metadata or digest is sent to any endpoint.
   const picker=$('#package'), verdict=$('#verdict');
@@ -133,7 +146,7 @@ function setupDownloads() {
     const file=picker.files[0];
     verdict.textContent='';
     if (!file) return;
-    const entries=packages(current).filter(asset=>asset.size===file.size);
+    const entries=availablePackages().filter(asset=>asset.size===file.size);
     if (!entries.length) {
       verdict.textContent='Size mismatch. This file is not a complete package from '+current.tag_name+'. Do not install it.';
       return;
@@ -155,15 +168,24 @@ function setupDownloads() {
     }
   });
   function show() {
-    const list=packages(current);
-    const available=list.filter(file=>file.os===selected);
+    const list=availablePackages();
+    const platform = list.filter(file=>file.os===selected);
+    const variants = new Set(platform.map(file=>file.cpu));
+    $('#processors').hidden = variants.size < 2;
+    for (const option of processor.options) {
+      if (option.value!=='all') option.textContent=archName(selected, option.value);
+    }
+    if (!variants.has(processor.value)) processor.value='all';
+    const available=platform.filter(file=>processor.value==='all'||processor.value===file.cpu)
+      .sort((a,b)=>Number(b.cpu===requestedCPU)-Number(a.cpu===requestedCPU));
     const area=$('#assets');
     for (const tab of all('[data-os]')) tab.setAttribute('aria-pressed',tab.dataset.os===selected);
     $('#status').textContent=list.length ? current.tag_name+(current.prerelease?' · Development prerelease':' · Stable release')+' · Hosted on GitHub Releases' : 'No verified binaries listed yet. You can build from source.';
-    const windows=list.find(f=>f.os==='windows' && f.arch==='x64' && f.format==='-setup.exe');
+    const cpu = selected==='windows' && processor.value!=='all' ? processor.value : requestedCPU;
+    const windows=list.find(f=>f.os==='windows' && f.cpu===cpu && f.format==='-setup.exe');
     const direct=detected==='windows' && windows;
     const hero=$('#suggest'), other=$('#alternatives');
-    hero.firstChild.textContent=direct?'Download for Windows x64 ':detected && list.some(f=>f.os===detected)?'Get SIGIL for '+names[detected]+' ':'Get SIGIL ';
+    hero.firstChild.textContent=direct?'Download for Windows '+windows.arch+' ':detected && list.some(f=>f.os===detected)?'Get SIGIL for '+names[detected]+' ':'Get SIGIL ';
     hero.href=direct?windows.browser_download_url:'#download';
     other.href=direct?'#download':'guide.html#install';
     other.textContent=direct?'More downloads & checksums ↓':'Installation guide ↗';
@@ -180,11 +202,11 @@ function setupDownloads() {
     }
     if (current.prerelease) area.append(node('p',{
       windows:'Unsigned Windows build. SmartScreen may warn you. Check the SHA-256 before installing.',
-      macos:'Apple Silicon only. Ad hoc signed without Apple notarization. Gatekeeper may block this build.',
+      macos:'Check your chip in About This Mac. Ad hoc signed without Apple notarization. Gatekeeper may block this build.',
       linux:'Unsigned Linux packages. Compare your file with the SHA-256 below before installing.'
     }[selected]));
     if (selected==='linux' && ['v0.1.0-dev.1','v0.1.0-dev.2'].includes(current.tag_name)) {
-      const note=node('p','This build has a known Linux D-Bus availability issue. Prefer dev.3 or later once available. ');
+      const note=node('p','This build has a known Linux D-Bus availability issue. Upgrade to dev.3 or later. ');
       const details=node('a','Read the security notes ↗','inline');
       details.href='https://github.com/'+repo+'/blob/main/SECURITY.md';
       note.append(details);
@@ -192,7 +214,7 @@ function setupDownloads() {
     }
     for (const file of available) {
       const row=node('div',null,'asset'), desc=node('div');
-      desc.append(node('strong',names[selected]+' '+file.arch+' · '+labels[file.format]),
+      desc.append(node('strong',names[selected]+' '+file.arch+' · '+labels[file.format]+' · '+file.version+(file.version===current.tag_name?'':' (earlier preview)')),
         node('small','SHA-256  '+file.digest.slice(7)));
       const link=node('a','Download  '+(file.size/1048576).toFixed(1)+' MiB ↓','download');
       link.href=file.browser_download_url;
@@ -200,7 +222,8 @@ function setupDownloads() {
       row.append(desc,link); area.append(row);
     }
   }
-  for (const tab of all('[data-os]')) tab.onclick=()=>{ selected=tab.dataset.os; show(); };
+  processor.addEventListener('change',show);
+  for (const tab of all('[data-os]')) tab.onclick=()=>{ selected=tab.dataset.os; processor.value='all'; show(); };
   show();
   async function latest() {
     const ctrl=new AbortController(), timeout=setTimeout(()=>ctrl.abort(),6000);

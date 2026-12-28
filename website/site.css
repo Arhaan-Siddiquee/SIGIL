@@ -21,3 +21,8 @@ h1,h2{font-weight:500;letter-spacing:-.075em;line-height:1.02;text-wrap:balance}
 .tour-caption kbd{flex-shrink:0;color:var(--mint);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:3px 8px;font:inherit}
 .previewHead .tabs{flex-wrap:wrap}
 @media(max-width:650px){.tour-caption{max-width:100%;gap:10px;align-items:flex-start}.tour-caption #caption{display:inline}.previewHead .tabs{gap:1px}.previewHead .tabs button{font-size:13px;padding:7px 8px}}
+
+#processors:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:24px 0 12px;color:var(--sub);font-size:14px}
+#architecture{padding:9px 28px 9px 12px;font:inherit;background:var(--pane);color:inherit;border:1px solid var(--line);border-radius:6px}
+#architecture:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+#processors a{font-size:13px}

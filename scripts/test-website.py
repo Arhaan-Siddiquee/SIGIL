@@ -15,6 +15,9 @@ pin = Path('website/releases.js').read_text().strip().removeprefix("window.sigil
 published = json.loads(pin)
 assert published and published['assets']
 expected = {a['browser_download_url']: a for a in published['assets']}
+if published['prerelease'] and not any(url.endswith('macos-aarch64.dmg') for url in expected):
+    earlier = json.loads(Path('website/earlier.js').read_text().strip().removeprefix('window.sigilEarlier = ').removesuffix(';'))
+    expected.update({a['browser_download_url']: a for a in earlier['assets']})
 launch = {}
 if os.environ.get("CHROMIUM"):
     launch["executable_path"] = os.environ["CHROMIUM"]
@@ -68,6 +71,18 @@ with sync_playwright() as p:
         for platform in ('windows', 'linux', 'macos'):
             page.locator(f'[data-os={platform}]').click()
             assert page.locator(f'[data-os={platform}]').get_attribute("aria-pressed") == "true"
+            platform_links = {href for href in expected if f"-{platform}-" in href}
+            variants = {cpu for cpu in ("x86_64", "aarch64")
+                        if any(f"-{platform}-{cpu}" in href for href in platform_links)}
+            assert page.locator('#processors').is_visible() == (len(variants) > 1)
+            if len(variants) > 1:
+                for cpu in sorted(variants):
+                    page.locator('#architecture').select_option(cpu)
+                    filtered = {row.get_attribute("href") for row in page.locator('#assets .download').all()}
+                    assert filtered == {href for href in platform_links if f'-{platform}-{cpu}' in href}
+                    if width == 1440 and platform == 'windows':
+                        assert page.locator('#suggest').get_attribute('href') in filtered
+                page.locator('#architecture').select_option('all')
             for row in page.locator('#assets .asset').all():
                 link = row.locator('a.download')
                 href = link.get_attribute('href')
@@ -75,8 +90,9 @@ with sync_playwright() as p:
                 item = expected[href]
                 assert f"-{platform}-" in item["name"]
                 assert item['digest'].removeprefix("sha256:") in row.inner_text()
+                assert href.split('/download/')[1].split('/')[0] in row.inner_text()
                 seen.add(href)
-                if width == 1440 and item['name'].endswith("-setup.exe"):
+                if width == 1440 and item['name'].endswith("-windows-x86_64-setup.exe"):
                     assert page.locator('#suggest').get_attribute('href') == href
                     path = Path("dist/public") / item["name"]
                     if os.getenv("CHECK_DOWNLOAD"):
