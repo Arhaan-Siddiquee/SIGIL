@@ -36,17 +36,28 @@ using System.Runtime.InteropServices;
 public static class EditorWindow {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd, int command);
 }
 '@
 function Send-EditorKeys($process, [string]$keys) {
     $process.Refresh()
     $window = $process.MainWindowHandle
     if ($process.HasExited -or !$window) { throw 'Editor window closed' }
-    if ([EditorWindow]::GetForegroundWindow() -ne $window) {
+    # The hosted desktop can still be handing focus back from Setup. Only send
+    # keys when our own process has the active window on this Windows session.
+    for ($n = 0; $n -lt 24 -and [EditorWindow]::GetForegroundWindow() -ne $window; $n++) {
+        if ($process.HasExited) { throw 'Editor quit during activation' }
+        $null = [EditorWindow]::ShowWindowAsync($window, 9)
         $null = [EditorWindow]::SetForegroundWindow($window)
-        Start-Sleep -Milliseconds 300
+        if ($n -eq 4) {
+            $shell = New-Object -ComObject WScript.Shell
+            $null = $shell.AppActivate([int]$process.Id)
+        }
+        Start-Sleep -Milliseconds 400
     }
-    if ([EditorWindow]::GetForegroundWindow() -ne $window) { throw 'Editor is not in the foreground' }
+    if ([EditorWindow]::GetForegroundWindow() -ne $window) {
+        throw "Editor never became active. Desktop session $($process.SessionId), editor $window, foreground $([EditorWindow]::GetForegroundWindow())"
+    }
     [System.Windows.Forms.SendKeys]::SendWait($keys)
     Start-Sleep -Milliseconds 450
 }

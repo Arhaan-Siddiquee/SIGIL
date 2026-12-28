@@ -96,8 +96,8 @@ with sync_playwright() as p:
                     assert page.locator('#suggest').get_attribute('href') == href
                     path = Path("dist/public") / item["name"]
                     if os.getenv("CHECK_DOWNLOAD"):
-                        with page.expect_download(timeout=100000) as pending:
-                            page.locator('#suggest').click()
+                        with page.expect_download(timeout=240000) as pending:
+                            page.locator('#suggest').click(timeout=180000)
                         download = pending.value
                         assert download.suggested_filename == item["name"]
                         path = download.path()
