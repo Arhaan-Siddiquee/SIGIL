@@ -258,3 +258,7 @@ jobs:
             --title "SIGIL $SIGIL_TAG" --generate-notes \
             --notes "Development preview. See [changes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/CHANGELOG.md), [installation guide](https://sigil-editor.vercel.app/guide.html#install) and [tested functionality](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/FEATURE_MATRIX.md). Windows and Linux builds are unsigned. macOS uses ad hoc signatures without notarization. Check the platform SHA-256 file before installing. Keep backups of important work."
 
+      - name: Verify every public download and checksum after publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/verify-release.py "$SIGIL_TAG" --github-cli
