@@ -123,7 +123,7 @@ jobs:
           xvfb-run -a bash scripts/ui-smoke.sh /usr/bin/sigil-editor
           xvfb-run -a -s '-screen 0 1400x900x24' /usr/bin/python3 scripts/x11-panes.py /usr/bin/sigil-editor
           # The EXIT trap removes SIGIL, so all installed probes belong in this step.
-          for test in rectangle diagnostics extension browser; do
+          for test in rectangle diagnostics extension browser conflicts; do
             xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 "scripts/x11-$test.py" /usr/bin/sigil-editor
           done
       - name: Windows install and uninstall smoke test

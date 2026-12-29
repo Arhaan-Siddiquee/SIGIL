@@ -120,6 +120,53 @@ struct Config {
     shells: BTreeMap<String, Vec<String>>,
     macs: BTreeMap<String, Mac>,
     disabled_packs: BTreeSet<String>,
+    modules: BTreeMap<String, ModuleSettings>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct ModuleSettings {
+    add_packs: BTreeSet<String>,
+    disabled_packs: BTreeSet<String>,
+}
+
+fn module_dir(root: &Path, relative: &str) -> Result<PathBuf> {
+    if relative == "." {
+        return Ok(root.to_owned());
+    }
+    let mut dir = root.to_owned();
+    for (depth, segment) in relative.split('/').enumerate() {
+        if depth >= 16
+            || segment.is_empty()
+            || matches!(segment, "." | ".." | ".git")
+            || segment.contains(['\\', ':'])
+            || segment.chars().any(char::is_control)
+        {
+            return Err(format!("Invalid workspace module path {relative:?}"));
+        }
+        dir.push(segment);
+        let info = fs::symlink_metadata(&dir).map_err(|e| format!("Module {relative:?} · {e}"))?;
+        if !info.is_dir() || info.is_symlink() {
+            return Err(format!(
+                "Module {relative:?} must use regular directories without links"
+            ));
+        }
+    }
+    if !dir
+        .canonicalize()
+        .map_err(|e| e.to_string())?
+        .starts_with(root.canonicalize().map_err(|e| e.to_string())?)
+    {
+        return Err("Configured module leaves the workspace".into());
+    }
+    Ok(dir)
+}
+
+fn pack_named(name: &str) -> Result<Kind> {
+    KINDS
+        .into_iter()
+        .find(|k| k.title() == name)
+        .ok_or_else(|| format!("Unknown pack {name:?}"))
 }
 fn read_small(path: &Path) -> Result<String> {
     let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
@@ -271,8 +318,14 @@ pub(crate) struct Catalog {
     tools: BTreeMap<String, PathBuf>,
     macs: BTreeMap<String, Mac>,
     disabled: BTreeSet<String>,
+    inactive: BTreeSet<(PathBuf, Kind)>,
 }
 impl Catalog {
+    fn initially_disabled(&self, module: &Module) -> bool {
+        self.disabled.contains(module.kind.title())
+            || self.inactive.contains(&(module.root.clone(), module.kind))
+    }
+
     pub fn scan(root: &Path, stop: &Cancel) -> Result<Self> {
         let user = env::var_os("SIGIL_HOME")
             .map(PathBuf::from)
@@ -281,6 +334,9 @@ impl Catalog {
             Some(p) => config(&p.join("tasks.toml"), &p)?,
             None => Config::default(),
         };
+        if !settings.modules.is_empty() {
+            return Err("Module paths belong in the workspace .sigil/tasks.toml".into());
+        }
         let path = root.join(".sigil/tasks.toml");
         let local = config(&path, root)?;
         if !local.macs.is_empty() || !local.shells.is_empty() {
@@ -289,6 +345,24 @@ impl Catalog {
         settings.tasks.extend(local.tasks);
         settings.disabled_packs.extend(local.disabled_packs);
         let mut found: BTreeMap<(PathBuf, Kind), Module> = BTreeMap::new();
+        let mut inactive = BTreeSet::new();
+        if local.modules.len() > 128 {
+            return Err("At most 128 module settings are supported".into());
+        }
+        for (relative, config) in local.modules {
+            stop.check()?;
+            let dir = module_dir(root, &relative)?;
+            for name in config.add_packs {
+                let k = pack_named(&name)?;
+                found.insert((dir.clone(), k), Module::new(dir.clone(), k));
+                if found.len() > 512 {
+                    return Err("At most 512 packs can be configured".into());
+                }
+            }
+            for name in config.disabled_packs {
+                inactive.insert((dir.clone(), pack_named(&name)?));
+            }
+        }
         let mut limited = false;
         let walk = ignore::WalkBuilder::new(root)
             .max_depth(Some(16))
@@ -367,6 +441,7 @@ impl Catalog {
             tools,
             macs: settings.macs,
             disabled: settings.disabled_packs,
+            inactive,
         })
     }
 }
@@ -505,7 +580,7 @@ impl Picker {
                 .modules
                 .iter()
                 .enumerate()
-                .filter_map(|(i, m)| catalog.disabled.contains(m.kind.title()).then_some(i))
+                .filter_map(|(i, m)| catalog.initially_disabled(m).then_some(i))
                 .collect();
             self.configured = true;
         }
@@ -1165,6 +1240,110 @@ fn tempfile_name(target: &str) -> Result<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn complete_manifest_matrix() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let cases = [
+            ("package.json", Web),
+            ("tsconfig.json", Web),
+            ("vite.config.ts", Web),
+            ("vite.config.mjs", Web),
+            ("Cargo.toml", Rust),
+            ("go.mod", Go),
+            ("pyproject.toml", Python),
+            ("requirements.txt", Python),
+            ("pom.xml", Maven),
+            ("build.gradle", Gradle),
+            ("build.gradle.kts", Gradle),
+            ("settings.gradle", Gradle),
+            ("settings.gradle.kts", Gradle),
+            ("AndroidManifest.xml", Android),
+            ("CMakeLists.txt", CMake),
+            ("BUILD", Bazel),
+            ("WORKSPACE", Bazel),
+            ("Package.swift", Swift),
+            ("Project.xcodeproj", Apple),
+            ("Project.xcworkspace", Apple),
+        ];
+        for (index, (name, k)) in cases.iter().enumerate() {
+            let project = root.join(format!("project-{index}"));
+            fs::create_dir(&project).unwrap();
+            let file = project.join(name);
+            if *k == Apple {
+                fs::create_dir(file).unwrap();
+            } else {
+                fs::write(file, "touch should-not-execute").unwrap();
+            }
+        }
+        fs::write(root.join("Cargo.toml.example"), "").unwrap();
+        fs::create_dir(root.join("package.json")).unwrap();
+        let catalog = Catalog::scan(root, &Cancel::default()).unwrap();
+        assert!(!catalog.limited);
+        assert_eq!(catalog.modules.len(), cases.len());
+        for (index, (name, k)) in cases.into_iter().enumerate() {
+            let p = root.join(format!("project-{index}"));
+            assert!(
+                catalog
+                    .modules
+                    .iter()
+                    .any(|m| m.root == p && m.kind == k && m.manifests == [p.join(name)]),
+                "{name}"
+            );
+            assert!(!p.join("should-not-execute").exists());
+        }
+        let stop = Cancel::default();
+        stop.cancel();
+        assert!(Catalog::scan(root, &stop).is_err());
+    }
+
+    #[test]
+    fn module_settings_are_local_and_merge_with_discovery() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for name in ["apps/frontend", "apps/other", ".sigil"] {
+            fs::create_dir_all(root.join(name)).unwrap();
+        }
+        for name in ["apps/frontend", "apps/other"] {
+            fs::write(root.join(name).join("package.json"), "{}").unwrap();
+        }
+        let path = root.join(".sigil/tasks.toml");
+        fs::write(
+            &path,
+            r#"[modules."apps/frontend"]
+add_packs = ["Web","Python"]
+disabled_packs = ["Web"]
+"#,
+        )
+        .unwrap();
+        let c = Catalog::scan(root, &Cancel::default()).unwrap();
+        assert_eq!(c.modules.len(), 3);
+        for m in &c.modules {
+            assert_eq!(
+                c.initially_disabled(m),
+                m.root.ends_with("frontend") && m.kind == Web
+            );
+            assert_eq!(m.manifests.len(), usize::from(m.kind == Web));
+        }
+        for rel in [
+            "..",
+            "apps/../other",
+            "/tmp",
+            "apps//other",
+            "C:/",
+            "apps/frontend/package.json",
+        ] {
+            assert!(module_dir(root, rel).is_err(), "{rel}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(root.join("apps"), root.join("link")).unwrap();
+            assert!(module_dir(root, "link/other").is_err());
+        }
+        fs::write(&path, "[modules.'.']\nadd_packs = ['Typo']").unwrap();
+        assert!(Catalog::scan(root, &Cancel::default()).is_err());
+    }
+
     #[test]
     fn nested_manifests_and_disabled_packs_do_not_execute() {
         let root = tempfile::tempdir().unwrap();

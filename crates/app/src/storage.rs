@@ -400,6 +400,9 @@ impl App {
     }
     pub fn remove(&mut self, i: usize) {
         let old = self.tabs.remove(i);
+        if self.review.as_ref().is_some_and(|r| r.tab == old.id) {
+            self.review = None;
+        }
         let path = old.recovery;
         self.job(true, move || {
             let _ = fs::remove_file(path);

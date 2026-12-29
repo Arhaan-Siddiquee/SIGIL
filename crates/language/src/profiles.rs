@@ -39,6 +39,12 @@ pub(crate) fn id(path: &Path) -> &'static str {
     }
 }
 
+pub(crate) const TSC_NATIVE: (&str, &[&str], &str) = (
+    "tsc",
+    &["--lsp", "--stdio"],
+    "Native server · install TypeScript 7 and put its tsc executable on PATH.",
+);
+
 pub(crate) fn defaults(
     id: &str,
     panel: Panel,
@@ -68,7 +74,7 @@ pub(crate) fn defaults(
         (Panel::Language, "javascript" | "javascriptreact" | "typescript" | "typescriptreact") => (
             "typescript-language-server",
             &["--stdio"],
-            "npm install -g typescript typescript-language-server",
+            "Tested pair · npm install -g typescript@5.9.3 typescript-language-server@6.1.0",
         ),
         (Panel::Language, "html") => (
             "vscode-html-language-server",
@@ -104,7 +110,7 @@ pub(crate) fn defaults(
         (Panel::Language, "sql") => (
             "sql-language-server",
             &["up", "--method", "stdio"],
-            "npm install -g sql-language-server",
+            "Install sql-language-server 1.7.1 with vscode-languageserver-protocol 3.17.5 in the same npm prefix.",
         ),
         (Panel::Language, _) => ("", &[], "Choose a stdio language server."),
         (Panel::Debug, "python") => (

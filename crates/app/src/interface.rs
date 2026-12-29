@@ -143,6 +143,7 @@ impl App {
                                     "Bookmark",
                                     "Next bookmark",
                                     "Undo selection",
+                                    "Resolve conflicts",
                                 ],
                             ),
                             (
@@ -478,6 +479,7 @@ impl App {
         }
     }
     fn draw(&mut self, ui: &mut Ui, i: usize) -> bool {
+        self.conflict_bar(ui, i);
         let Some(r) = &mut self.renderer else {
             ui.spinner();
             return false;

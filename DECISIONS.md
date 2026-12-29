@@ -9,3 +9,11 @@
 - Ship unsigned development builds through GitHub Releases only after policy and per-target tests. Distribute the static site on the owner's Vercel Hobby project. No desktop login, usage analytics, central database or first-party inference service.
 - The initial services build failed Cargo audit on libsqlite3-sys 0.35.0. Upgrade rusqlite to 0.44.0 and libsqlite3-sys to 0.41.0. Register the SQLite progress and authorization hooks with checked results. The follow-up policy job passed.
 - Keep AccessKit on Linux and backport the D-Bus extension header handling to the 5.19 API. Both the locked and newly available AccessKit Unix adapters depend on major version 5. Review [the source delta and integrity checks](vendor/README.md) on each release.
+
+### TypeScript server choice
+
+TypeScript 7.1.2 supports native stdio LSP with `tsc --lsp --stdio`. The separate typescript-language-server 6.1.0 needs a compatible tsserver. Keep the established default and expose the native option explicitly so users with pinned project compilers can control the server version. Never probe a project executable merely to choose this preset.
+
+### Conflict resolution
+
+Preserve the user's working text outside each conflict. Apply deletions against the precise snapshot instead of reconstructing the file from index versions. This retains mixed line endings, surrounding edits and a single undo transaction. Do not implicitly save, stage or accept a conflict.

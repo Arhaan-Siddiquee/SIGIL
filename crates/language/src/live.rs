@@ -86,6 +86,13 @@ fn symbol_and_edit(ext: &str, source: &str) {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
     let mut d = create(root, &format!("demo.{ext}"), source);
+    if ext == "go" {
+        std::fs::write(
+            root.join("go.mod"),
+            "module example.invalid/sigil\n\ngo 1.22\n",
+        )
+        .unwrap();
+    }
     if ext == "rs" {
         std::fs::write(root.join("Cargo.toml"),"[package]\nname='live_edit_fixture'\nversion='0.1.0'\nedition='2021'\n[lib]\npath='demo.rs'\n").unwrap();
     }
@@ -168,6 +175,11 @@ fn rust_analyzer() {
 #[ignore = "requires pyright-langserver"]
 fn python_pyright() {
     symbol_and_edit("py", "def sigil_demo():\n    return 42\n");
+}
+#[test]
+#[ignore = "requires gopls and Go"]
+fn go_symbols() {
+    symbol_and_edit("go", "package demo\nfunc sigil_demo() int { return 42 }\n");
 }
 #[test]
 #[ignore = "requires clangd"]
@@ -417,6 +429,16 @@ fn indexed_response(
 #[test]
 #[ignore = "requires TypeScript, tsc and typescript-language-server"]
 fn typescript_workspace() {
+    check_typescript_workspace(false);
+}
+
+#[test]
+#[ignore = "requires TypeScript 7 tsc on PATH"]
+fn native_typescript_workspace() {
+    check_typescript_workspace(true);
+}
+
+fn check_typescript_workspace(native: bool) {
     use std::fs::{read_to_string, write};
     let tmp = tempfile::Builder::new()
         .prefix("sigil-ts-")
@@ -431,7 +453,13 @@ fn typescript_workspace() {
     doc.anchor = 19;
     let other = root.join("use.ts");
     write(&other, consumer).unwrap();
-    let mut s = launch(options(&root, Panel::Language, doc.clone()));
+    let mut start = options(&root, Panel::Language, doc.clone());
+    if native {
+        let (program, args, _) = profiles::TSC_NATIVE;
+        start.program = program.into();
+        start.args = args.iter().map(|v| v.to_string()).collect();
+    }
+    let mut s = launch(start);
     indexed_response(&mut s, &doc, "textDocument/references", |v| {
         v.results
             .iter()

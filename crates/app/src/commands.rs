@@ -82,6 +82,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Services", ""),
     ("Automation", ""),
     ("Run profile script", ""),
+    ("Resolve conflicts", ""),
     ("Close panel", ""),
     ("Pin tab", ""),
     ("Standard", ""),
@@ -271,6 +272,7 @@ impl App {
             }
             "Reload settings" => self.reload_config(),
             "Run profile script" => self.run_profile_script(),
+            "Resolve conflicts" => self.review_conflicts(),
             "New" => self.add(Buffer::new(""), None, None, false),
             "New window" => {
                 self.job(false, || {

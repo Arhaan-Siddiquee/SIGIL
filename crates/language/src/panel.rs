@@ -75,6 +75,12 @@ impl Form {
             launch_source: doc.path.clone(),
         }
     }
+    fn choose_server(&mut self, preset: (&str, &[&str], &'static str)) {
+        self.executable = preset.0.into();
+        self.args = json!(preset.1).to_string();
+        self.hint = preset.2;
+    }
+
     fn start(&self, root: &Path, doc: &Doc, config: &Config) -> Result<Start> {
         let p = config.get(self.panel, root, self.id);
         let args: Vec<String> = serde_json::from_str(&self.args)
@@ -235,6 +241,18 @@ impl Services {
                 ui.add(egui::TextEdit::singleline(&mut form.args).desired_width(260.));
                 if ui.add_enabled(!form.executable.trim().is_empty()&&self.sessions.len()<8,egui::Button::new("Start session")).clicked(){start=true;}
                 if ui.small_button("Reload servers.toml").clicked(){reload=true;}
+                if panel == Panel::Language && matches!(id, "typescript" | "typescriptreact" | "javascript" | "javascriptreact") {
+                    ui.menu_button("TypeScript server", |ui| {
+                        if ui.button("TypeScript 7 · native").clicked() {
+                            form.choose_server(profiles::TSC_NATIVE);
+                            ui.close();
+                        }
+                        if ui.button("TypeScript 5 · language server").clicked() {
+                            form.choose_server(profiles::defaults(id, panel));
+                            ui.close();
+                        }
+                    });
+                }
             });
             if let Some(p)=config.get(panel,&self.root,id) {
                 for root in &p.roots{ui.label(format!("Additional authorized root · {}",root.display()));}

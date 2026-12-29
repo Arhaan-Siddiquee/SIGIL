@@ -8,6 +8,20 @@ After trusting the workspace, review the executable and JSON argument array in *
 - **Debug** starts the adapter separately from the program. Toggle breakpoints, review the launch or attach JSON, then choose **Launch** or **Attach**. Use a compiled binary with LLDB. Expressions can run code in the debuggee.
 - **Build** uses an explicitly configured stdio BSP launcher. Inspect discovered targets before starting compile, run or test requests.
 
+## TypeScript launchers
+
+In a trusted JS or TS workspace open **Language → Launcher → TypeScript server** to fill in the executable and arguments. Review the fields and select **Start session** separately. This does not install packages, start a process automatically or change your saved settings. With TypeScript 7, choose **native**. With a separate typescript-language-server, use a TypeScript version containing tsserver. We tested TypeScript 5.9.3 with typescript-language-server 6.1.0. That server failed to initialize with TypeScript 7.1.2 alone.
+
+To keep the native setting, put the following in your own `servers.toml`. Use the same fields under `language.typescriptreact`, `language.javascript` or `language.javascriptreact` for other file types.
+
+```toml
+[language.typescript]
+program = "tsc"
+args = ["--lsp", "--stdio"]
+```
+
+With TypeScript 7.1.2 on PATH, `cargo test --locked -p editor-language --lib live::native_typescript_workspace -- --ignored --exact` exercises cross-file references, a rename preview, refusal when a file is dirty, commit, compilation and grouped undo. For Go, `live::go_symbols` checks that an actual gopls updates positions and names after a buffer change.
+
 ## Configuration
 
 Use `servers.toml` in the platform config directory under `sigil`, or in `SIGIL_HOME` when set. Use **Reload servers.toml** and restart affected sessions. Workspace overrides use the exact absolute root. Additional roots explicitly expand server access. Keep secrets out of the file.
@@ -62,6 +76,10 @@ done
 **Native debug is blocked on this host.** The `native_lldb` case compiled C with GCC 14.2.0 and initialized `/tmp/lldb/usr/lib/llvm-19/bin/lldb-dap` 19.1.7. The first launch failed with `ptrace failed: Operation not permitted`. Rerun on a host permitting native debugging. On a separate GitHub-hosted Ubuntu 24.04 runner, [native_lldb](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52084606361/job/161049080605) passed C and Rust launch, breakpoint, variable, stack, step and continue assertions using LLDB 18. A separate rerun passed HTML, CSS and JSON against vscode-langservers-extracted 4.10.0 and YAML against yaml-language-server 2.0.0. Bash 5.8.1 initially returned no symbols while fetching workspace configuration. A bounded repeat of the actual request passed both original and edited symbol assertions. The separate native_compile_and_handshake case passed with both C and Rust, including standalone execution and LLDB-DAP initialization. To run the entire external suite, install all tools named in `src/live.rs` and use `cargo test -p editor-language --lib live:: -- --ignored`.
 
 Remaining work includes edits spanning separate roots, dynamic grammar installation and native parser fault isolation, full snippet semantics, richer path mapping, broader server and adapter tests, and macOS and Windows validation. Grammar work runs on a thread. A native parser crash can still terminate the application.
+
+## Local server versions
+
+The Linux Go symbol and incremental edit case passed with gopls 0.16.1 and Go 1.24.4. Verify that `go version` reports the Go toolchain. Some environments supply an unrelated executable called go. The Markdown test used Marksman 2026-12-18. For TOML, use the Taplo 0.10.0 release with LSP support. The npm CLI tested here lacked that feature. For SQL completion, install sql-language-server 1.7.1 and vscode-languageserver-protocol 3.17.5 under the same local npm prefix. A fresh install selecting protocol 3.18.7 failed to launch. Our SQL fixture uses a local JSON schema and makes no database connections.
 
 ## Language server review checks
 

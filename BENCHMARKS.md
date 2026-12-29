@@ -93,3 +93,18 @@ Source ad4f3ea, Debian 13 x86-64 VM reporting AMD EPYC 9V45, Linux 6.18.64, glib
 - 40 keystrokes confirmed by saving and checking the file. Input to changed pixels was 43.504 ms median, 47.555 ms p95, 70.744 ms p99. This includes event injection and pixel sampling. It cannot establish native hardware refresh rate or display latency.
 - `scripts/x11-large.py --dense` found the marker at byte 3,220,176,896 in a populated 3,221,225,481-byte file and refused a read-only save. Process RSS peaked at 95,448 KiB (93.2 MiB). Return to OCR confirmation took 1.84 seconds including delays and OCR.
 - Earlier dev.6 source 716e71e completed the rustc fixture above (40,220 files) with peak editor RSS of 116,340 KiB. Hardware GPU memory, cold-cache startup, battery use and 120 Hz frame timing remain unmeasured.
+
+## Language server process costs
+
+Run `SIGIL_BENCH_PROCESSES=1 python3 scripts/x11-rename.py target/release/sigil-editor` on a fresh 1400×900 Linux X11 desktop, with xdotool, ImageMagick, English Tesseract, ps, Node 24.24.0, TypeScript 5.9.3 and typescript-language-server 6.1.0. To exercise the native preset in dev.7 source put TypeScript 7.1.2 on PATH and set `SIGIL_TS_NATIVE=1`. Only the generated two-file fixture receives workspace trust. The probe reads Linux smaps_rollup for the editor and its process tree at three points. PSS apportions shared pages. Sizes are in KiB.
+
+Build and server | Phase | Editor RSS | Editor PSS | Children | Child RSS sum | Child PSS sum | Total PSS
+---|---|---|---|---|---|---|---
+dev.6 · Node | before start | 98928 | 88769 | 0 | 0 | 0 | 88769
+dev.6 · Node | references | 100860 | 90409 | 4 | 513496 | 437374 | 527783
+dev.6 · Node | rename | 101024 | 90570 | 4 | 427972 | 350800 | 441370
+dev.7 source · tsc | before start | 99624 | 89465 | 0 | 0 | 0 | 89465
+dev.7 source · tsc | references | 101016 | 90853 | 1 | 43520 | 43516 | 134369
+dev.7 source · tsc | rename | 101184 | 91019 | 1 | 44296 | 44292 | 135311
+
+Both release-mode runs used the Debian 13 EPYC 9V45 software-rendered configuration above. Each found three references, proposed a rename in two files, excluded a file and a hunk, wrote a single change and restored the exact original bytes. All sampled language processes exited after the editor closed. These are instantaneous samples on different builds with other host activity. They do not measure peaks or predict overhead for a large project.

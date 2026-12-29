@@ -282,7 +282,7 @@ impl Rebase {
 enum View {
     Log(String),
     Diff(Diff),
-    Merge([String; 3]),
+    Merge(PathBuf, [String; 3]),
     Plan(Rebase),
 }
 enum Action {
@@ -327,7 +327,7 @@ fn work(root: &Path, act: Action, stop: &Cancel) -> Result<Update> {
                 *field = run(root, &["show", &format!(":{}:{p}", i + 1)], stop)
                     .unwrap_or_else(|e| format!("Unavailable · {e}"));
             }
-            view = Some(View::Merge(fields));
+            view = Some(View::Merge(root.join(p), fields));
         }
         Action::Plan(base) => view = Some(View::Plan(Rebase::load(root, &base, stop)?)),
         Action::Run(cmd) => {
@@ -485,6 +485,12 @@ fn operation(root: &Path, op: Op, a: &str, b: &str) -> Result<Action> {
 }
 
 impl Git {
+    pub(super) fn merge_path(&self) -> Option<PathBuf> {
+        match &self.view {
+            Some(View::Merge(path, _)) => Some(path.clone()),
+            _ => None,
+        }
+    }
     fn dispatch(&mut self, ctx: &egui::Context, root: &Path, action: Action) {
         if self.job.is_some() {
             return;
@@ -799,7 +805,15 @@ impl Git {
                 .and_then(|s| s.files.get(self.selected));
             ui.horizontal_wrapped(|ui| {
                 back = ui.button("Back to status").clicked();
-                if !matches!(view, View::Log(_) | View::Plan(_))
+                if let View::Merge(working, _) = view {
+                    if ui
+                        .button("Open working file")
+                        .on_hover_text(working.display().to_string())
+                        .clicked()
+                    {
+                        path = Some(working.clone());
+                    }
+                } else if matches!(view, View::Diff(_))
                     && let Some(f) = file
                 {
                     if ui
@@ -808,9 +822,7 @@ impl Git {
                     {
                         path = Some(root.join(&f.path));
                     }
-                    if matches!(view, View::Diff(_)) {
-                        ui.toggle_value(&mut self.side_by_side, "Side by side");
-                    }
+                    ui.toggle_value(&mut self.side_by_side, "Side by side");
                 }
             });
             ScrollArea::both().id_salt("git-detail").show(ui,|ui|{
@@ -844,8 +856,8 @@ impl Git {
                             }
                         }
                     }
-                    View::Merge(parts)=>{
-                        ui.weak("Open the working file, resolve conflict markers and save. Then stage the file.");
+                    View::Merge(_,parts)=>{
+                        ui.weak("Select Resolve conflicts above the working file to choose sides. Review the result, then save and stage it separately.");
                         ui.columns(3,|cols|{
                             for ((col,part),label) in cols.iter_mut().zip(parts).zip(["Base","Ours","Theirs"]){
                                 col.strong(label);col.monospace(&*part);

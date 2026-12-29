@@ -25,6 +25,10 @@ pub struct Workbench {
 }
 
 impl Workbench {
+    /// Selected unmerged path, only while displaying its three Git index stages.
+    pub fn merge_path(&self) -> Option<PathBuf> {
+        self.git.merge_path()
+    }
     pub fn sync(&mut self, root: &Path, trusted: bool) {
         if self.root != root || self.trusted != trusted {
             *self = Self {

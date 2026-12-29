@@ -17,3 +17,9 @@ The Rust workspace uses stable Cargo and one desktop renderer. The static site u
 Queue-based workers signal the UI to repaint when results arrive. Stale jobs are rejected by revision checks where implemented. Trust starts off and is scoped to the running workspace. Tools require explicit activation. Review the [security notes](SECURITY.md) before granting trust. Limits are local to each subsystem. A global scheduler, comprehensive busy-thread profiling, full process isolation and hard native parser timeouts remain open.
 
 The desktop application and the public site share branding and documentation only. The site resolves release assets from the designated GitHub repository. SIGIL reads no website state.
+
+## Working tree and module boundaries
+
+Git's three-way view reads the index stages for a specific path. Opening the working file is a separate action. Marker analysis runs on a cancellable snapshot. Choosing a side deletes unwanted character ranges in one buffer transaction, including markers. A modified snapshot must be rescanned. Save and stage remain independent actions.
+
+Pack discovery merges bounded workspace module declarations with manifest scanning. Configuration can add a pack to an existing directory or mark it inactive. It does not spawn tools. Language launcher presets also populate only editable fields. A separate request from a trusted workspace starts the selected program.

@@ -6,7 +6,19 @@ Open a folder, inspect its contents and grant trust before using integrated tool
 
 - **Terminal** starts a shell only on **+ Shell**. It uses portable-pty for the PTY and vt100 for screen state, with direct egui cell painting. Eight sessions, a two-way split and 2,048 lines of scrollback per session are supported. Drag to select, hold Shift to override mouse reporting, and Ctrl-click a path to open it relative to the original root. Review multiline pastes before sending.
 - **Git** starts with **Refresh**. Open the actual repository root. **Live** refreshes every five seconds while status is visible. Enable **Keys** for J/K selection, S stage, U unstage, D diff, R refresh and Enter to open. Right-click a change for history or blame. Select changed lines in the diff to stage a subset. Git checks patch context. Rename-only, binary or mode changes require whole-file staging.
-- **Prepare interactive rebase** accepts a base such as `HEAD~3`. Review ordering and pick/drop/fixup/squash actions. A clean working tree and unchanged HEAD are required. Merges are rejected. **Three sides** shows conflict bases and variants. Resolve the working file in the editor, save and stage it. Network commands use configured Git helpers and disable terminal password prompts. Do not place tokens in URLs.
+- **Prepare interactive rebase** accepts a base such as `HEAD~3`. Review ordering and pick/drop/fixup/squash actions. A clean working tree and unchanged HEAD are required. Merges are rejected. **Three sides** shows conflict bases and variants. Choose **Open working file** and **Resolve conflicts in this buffer**, or use **Edit → Resolve conflicts** on a file containing Git markers. Previous and Next move between blocks. Take ours, theirs, both (ours first) or the base if the merge includes a diff3 base. Each choice can be undone. Manual changes invalidate the scan. Save and stage separately after reviewing the entire file. Nested, malformed or non-text conflicts require manual attention. Network commands use configured Git helpers and disable terminal password prompts. Do not place tokens in URLs.
+
+## Module preferences
+
+In a workspace with several projects, **Packs** lists discovered tools by folder. **Activate** and **Deactivate** apply until rescan. **Add pack** makes a pack available at the root for the session. To persist per-folder choices, append a table for an existing directory to the workspace's `.sigil/tasks.toml` and select **Rescan**. For example, if `apps/shop` has a package.json and Python scripts without a Python manifest, use
+
+```toml
+[modules."apps/shop"]
+add_packs = ["Python"]
+disabled_packs = ["Web"]
+```
+
+Other Web projects stay active. Module preferences merge with automatic discovery without running tools. Root-level `disabled_packs` applies everywhere. Use `.` for the workspace root, forward slashes for nested paths and no symlinks or parent traversal. Pack names are Rust, Go, Python, Maven, Gradle, CMake, Ninja, Make, Bazel, Shell, Web, Android, SwiftPM and Xcode. The scan accepts up to 128 configured folders, 512 pack entries, 16 directory levels and 60,000 filesystem entries.
 
 ## Tasks and packs
 

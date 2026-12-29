@@ -4,6 +4,7 @@ mod brand;
 mod canvas;
 mod commands;
 mod config;
+mod conflicts;
 mod diagnostics;
 mod interface;
 mod keys;
@@ -79,6 +80,7 @@ struct App {
     modal: Prompt,
     settings: bool,
     diagnostics: diagnostics::Diagnostics,
+    review: Option<conflicts::Review>,
     help: bool,
     toast: String,
     until: Instant,
@@ -127,6 +129,7 @@ impl App {
             modal: Default::default(),
             settings: false,
             diagnostics: Default::default(),
+            review: None,
             help: false,
             toast: String::new(),
             until: Instant::now(),
