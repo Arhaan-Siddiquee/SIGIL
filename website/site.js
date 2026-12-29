@@ -75,7 +75,8 @@ const captions = {
   editor: ['Ctrl O','Open a file by path. Here SIGIL is editing its own Rust buffer.'],
   cursors: ['Ctrl D','Select a word. Press again to add the next occurrence, then type to edit them together.'],
   palette: ['Ctrl Shift P','Type “history” and press Enter to explore branches of the undo tree.'],
-  review: ['Language', 'Review a TypeScript rename across two files. The checkboxes select each change to save in dev.5.'],
+  review: ['Language', 'Review a TypeScript rename across two files. The checkboxes select each change to save.'],
+  automation: ['Automation', 'The installed Upper extension converts lowercase ASCII letters in the selection to uppercase. The panel shows its access, digest and controls.'],
   search: ['Ctrl Shift F','Search across the workspace, then review the matching source excerpts.']
 };
 const shots=all('[data-shot]');
@@ -116,7 +117,7 @@ function setupDownloads() {
   const processor = $('#architecture');
   const archName = (os,cpu) => os==='macos' ? (cpu==='aarch64' ? 'Apple Silicon' : 'Intel x64')
     : cpu==='aarch64' ? 'ARM64' : 'x64';
-  const requestedCPU = /arm64|aarch64/i.test(navigator.platform || '') ? 'aarch64' : 'x86_64';
+  const requestedCPU = /arm64|aarch64/i.test((navigator.platform || '')+' '+navigator.userAgent) ? 'aarch64' : 'x86_64';
   const labels={'-setup.exe':'Installer', '-portable.zip':'Portable ZIP', '.dmg':'Disk image', '.deb':'Debian / Ubuntu', '.rpm':'RPM', '.AppImage':'AppImage'};
   const matcher=/^SIGIL-([0-9a-z.-]+)-(windows|linux|macos)-(x86_64|aarch64)(-setup\.exe|-portable\.zip|\.dmg|\.deb|\.rpm|\.AppImage)$/;
   function packages(release) {

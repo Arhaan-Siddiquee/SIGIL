@@ -23,6 +23,7 @@
 <pre><code>git clone https://github.com/Arhaan-Siddiquee/SIGIL.git
 cd SIGIL
 cargo run --locked --release -p sigil-editor -- .</code></pre>
+<p>Open a file with Ctrl+O or a folder with Ctrl+K. Type a path or choose <strong>Browse</strong> with Alt+B. Type to filter the list, select a row with the arrow keys and press Enter to open it. Alt+Up goes to the parent folder. In Open Folder and Save As, press Ctrl+Enter (Command+Enter on Mac) to choose the current directory. Use Dotfiles to include hidden names or Esc to return to typing a path.</p>
 <p>Drop in a file or folder. Keep unfamiliar workspaces in Restricted mode. Save with Ctrl+S. After a crash, choose Restore from File and inspect recovered text before saving.</p></section>
 <section id="keys"><h2>Keyboard reference</h2>
 <p>Use Command for ordinary Ctrl shortcuts on macOS. Press F1 for the in-app guide. Change bindings in Settings.</p>
@@ -37,9 +38,9 @@ cargo run --locked --release -p sigil-editor -- .</code></pre>
 <p>From dev.4 onward, split right or below from <strong>View</strong>. Each split uses another open tab or creates a new untitled document. Drag the divider to resize or double-click to rebalance. On restart SIGIL prioritizes the active file, visible panes and pinned files within the 16-file session limit.</p>
 <p>The status bar switches between Standard, Vim and Select. Both modal keymaps are subsets. Save a copy before experimenting with multi-file replacements.</p></section>
 <section id="review"><h2>Review a rename</h2>
-<p>In dev.5, you can inspect a language server’s proposed edits before they touch disk. Try this in a backed-up TypeScript project with a function exported from one file and used in another.</p>
+<p>You can inspect a language server’s proposed edits before they touch disk. Try this in a backed-up TypeScript project with a function exported from one file and used in another.</p>
 <ol>
-<li>Install TypeScript and <code>typescript-language-server</code> on your PATH. Open the project folder in SIGIL and save any changes to the files you will rename.</li>
+<li>Use the tested pair of TypeScript 5.9.3 and <code>typescript-language-server</code> 6.1.0 on your PATH. If you use TypeScript 7.1.2 instead, set the launcher executable to <code>tsc</code> and arguments to <code>["--lsp", "--stdio"]</code>. Open the project folder in SIGIL and save any changes to the files you will rename.</li>
 <li>Trust the workspace only if you trust its code. Put the cursor inside the function name. Open <strong>Language</strong>, check the launcher and choose <strong>Start session</strong>.</li>
 <li>Choose <strong>References</strong> to inspect uses. Enter a new name and choose <strong>Rename</strong>, then <strong>Open editable excerpts</strong>. You can still edit the proposal.</li>
 <li>Choose <strong>Review</strong> in Search. Select a filename to see its changes. Check the files and hunks to include. Writing discards unchecked edits. A partial rename can leave unresolved imports.</li>
@@ -59,9 +60,19 @@ large_mib = 128
 persistent_undo = false
 retain_saved_undo = false
 autosave = false
+log_days = 0
+
+[language.rust]
+tabs = 4
+
+[workspace."/home/me/projects/app"]
+tabs = 2
+use_spaces = true
 
 [platform.windows]
 size = 16.0</code></pre>
+<p>Replace the example directory with an absolute path on your machine. The active platform overrides global settings, then language preferences apply. The closest matching workspace can override both. To target one language in a project, use a table such as <code>[workspace."/home/me/projects/app".language.python]</code>.</p>
+<p>Use <strong>Settings → Export settings</strong> to copy the saved TOML to a new file. Review files before importing. Import asks for confirmation and saves a backup. Optional local diagnostics record only fixed event names and timestamps. Retention is 1–90 days when enabled. Zero stops recording. You can inspect and clear the journal in Settings.</p>
 <p>After a crash, open the command palette and search for <strong>Restore</strong>. Pick a snapshot and review it before saving. From dev.2 onward, the arrow keys and Enter work here. Enable <code>persistent_undo</code> to include undo in crash snapshots. Use <code>retain_saved_undo</code> from dev.2 onward to keep older revisions after a clean save. These local files may contain sensitive text. To clear stored history, turn the option off, quit SIGIL and remove the matching history files in the profile’s <code>undo</code> folder. Keep the separate <code>recovery</code> directory for unsaved changes.</p>
 <p>Choose Graphite, Paper or Contrast. Font size accepts 9–48 and tab width accepts 1–16. A large file opens in a read-only paged view.</p></section>
 <section id="tools"><h2>Languages and tools</h2>
@@ -78,7 +89,11 @@ capabilities = ["selection"]</code></pre>
   (func (export "map_scalar") (param i32) (result i32)
     (select (i32.const 95) (local.get 0)
       (i32.eq (local.get 0) (i32.const 32)))))</code></pre>
-<p>Open Automation and load the directory. Select text and apply the transform. The host sends Unicode scalar values and rejects imports and invalid output. Trusted Lua runs with your local permissions. Review scripts first.</p>
+<p>In <strong>Tools → Automation</strong>, enter the absolute directory and click <strong>Load / update</strong>. Inspect the requested access. To try it once, enable <strong>Session access</strong> and choose <strong>Apply</strong> with text selected.</p>
+<ol><li>Choose <strong>Install</strong> to keep a local copy. It starts disabled.</li>
+<li>Click <strong>Enable</strong> in the installed list. Select some words, open the command palette and run <strong>Extension / Underscores</strong>. Undo with Ctrl+Z. You can assign a shortcut under Settings.</li>
+<li>To change the installed copy, reload the directory and confirm the update. Review and enable it again. Removal leaves the source folder intact.</li></ol>
+<p>A selection transform receives Unicode scalar values. The host rejects imports and invalid output. Trusted Lua runs with your local permissions. Review scripts first. <strong>Run profile script</strong> reads the current <code>transform.lua</code> in your profile on each invocation and requires workspace trust.</p>
 <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/docs/EXTENSIONS.md">SDK and permissions ↗</a></section>
 <section id="privacy"><h2>Privacy and AI</h2><p>Ordinary editing needs no login or network. SIGIL has no first-party usage analytics or automatic crash uploads. Local settings, recovery and optional conversation files can contain private text. Protect the configuration directory.</p>
 <p>AI starts disabled. Choose an agent or endpoint and preview specific files or selections before sending. Ignore rules and sensitive-name checks can miss secrets. Inspect the full prompt. Review proposed changes before applying them. External tools, agents, Git remotes, web previews, REST requests, database clients and language servers have their own network behavior and permissions.</p>

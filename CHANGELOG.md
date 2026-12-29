@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased · 0.1.0-dev.6
+## 0.1.0-dev.6 · Local extensions and settings
 
 - Browse a directory from Open path, Open folder or Save as. Use Alt+B to browse and Alt+Up to navigate to the parent.
 - Install, enable, update and remove local selection extensions. Newly installed and updated copies start disabled. Run them through the palette or shortcuts. Load a trusted Lua script from disk on each invocation.

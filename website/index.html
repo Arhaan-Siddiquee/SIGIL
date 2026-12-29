@@ -25,6 +25,7 @@
 <button aria-pressed="false" data-shot="palette">Commands</button>
 <button aria-pressed="false" data-shot="search">Search</button>
 <button aria-pressed="false" data-shot="review">Review</button>
+<button aria-pressed="false" data-shot="automation">Extensions</button>
 </div></div>
 <figure>
 <a href="editor.webp" id="full-shot" target="_blank" rel="noopener" aria-label="Open the full-size screenshot in a new tab">
@@ -36,15 +37,15 @@
 <section class="wrap band features" id="features">
 <div><div class="number">02 &nbsp; / &nbsp; Inside SIGIL</div><h2>Move through<br>the whole <em>project.</em></h2><p>Keep your files, settings and recovery data on your machine.</p><a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/FEATURE_MATRIX.md">Check implementation status ↗</a></div>
 <div class="rows">
-<details open><summary>Edit across files</summary><p>Change matching excerpts in one view. In dev.5, ask a language server to rename a symbol, inspect each change and choose the files and hunks to write. One undo restores the group. <a class="inline" href="guide.html#review">Try a TypeScript rename ↗</a></p></details>
+<details open><summary>Edit across files</summary><p>Change matching excerpts in one view. Ask a language server to rename a symbol, inspect each change and choose the files and hunks to write. One undo restores the group. <a class="inline" href="guide.html#review">Try a TypeScript rename ↗</a></p></details>
 <details><summary>Switch editing modes</summary><p>Use standard shortcuts, a Vim subset or selection-first commands. Switch modes in the status bar. Try Ctrl+D for repeated selections, or Alt-click for extra cursors.</p></details>
 <details><summary>Run tools on demand</summary><p>Launch a PTY shell, stage a hunk, run a build task or connect an installed language server. Project code needs your trust. The core editor works without those tools.</p></details>
-<details><summary>Extend the editor</summary><p>Apply a sandboxed WebAssembly transform or run trusted Lua. Built-in service extensions cover local database queries, HTTP requests and tests.</p><a class="inline" href="guide.html#extensions">Extension guide ↗</a></details>
+<details><summary>Extend the editor</summary><p>Install a local WebAssembly transform and bind it to a shortcut. Enable each new version before it can work on your selections. Run trusted Lua separately. Built-in service extensions cover local database queries, HTTP requests and tests.</p><a class="inline" href="guide.html#extensions">Extension guide ↗</a></details>
 <details><summary>Choose an AI provider</summary><p>AI starts disabled. Configure an external agent or compatible endpoint, inspect the exact context and explicitly send it. Review proposed changes in the search panel.</p><a class="inline" href="guide.html#privacy">Privacy and network behavior ↗</a></details>
 </div></section>
 <section class="wrap band bench" id="performance"><div class="number">03 &nbsp; / &nbsp; Engineering notes</div>
-<h2>Measured on <em>Linux.</em></h2><div class="metrics" id="metrics"><div><strong>5.65 µs</strong>Median buffer insertion<br>1,000 edits · 1.18 MB text</div><div><strong>17.73 ms</strong>Workspace search<br>100 files · 7.35 MB</div><div><strong>3 GiB</strong>Sparse file test<br>Two page reads · streaming</div></div>
-<p id="method">The dev.1 engine tests above exclude rendering. In five dev.5 launches on Debian 13 with an Intel Xeon Platinum 8573C VM and Mesa software Vulkan on X11, the first menu pixels appeared after a median 182 ms. Five separate idle samples showed median resident memory of 86.4 MiB. The test opened an empty workspace. Physical GPU frame rates and battery life are unverified.</p>
+<h2>Measured on <em>Linux.</em></h2><div class="metrics" id="metrics"><div><strong>118 ms</strong>First painted menu<br>Median of five launches</div><div><strong>88 MiB</strong>Process memory at idle<br>Median of five samples</div><div><strong>3 GiB</strong>Populated text file<br>Search to the final MiB</div></div>
+<p id="method">The dev.6 release build ran on Debian 13 in an AMD EPYC 9V45 virtual machine with X11 and Mesa software rendering. In 40 keystrokes, the median delay to a visible response was 44 ms. Search in a read-only 3 GiB file peaked at 93 MiB of process memory. Disk caches were warm. Physical GPU performance and 120 Hz operation remain unverified.</p>
 <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/BENCHMARKS.md">Read the methodology ↗</a>
 </section>
 <section id="download"><div class="wrap band">

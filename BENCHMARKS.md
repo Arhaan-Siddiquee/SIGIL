@@ -83,3 +83,13 @@ The menu probe requires over 20 distinct byte values in the menu region of the m
 **Workspace.** `scripts/x11-rust-workspace.py` took a scratch copy of every regular Rust and TOML source from rust-lang/rust at 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25, 40,220 files with 148,062,595 bytes. It opened the folder and rustc_driver source, saved an edit, undid and resaved it byte for byte and opened rustc_middle by path. Peak editor RSS was 114,268 KiB. The project ran without trust or a language server. The test does not cover compiling the Rust compiler or navigating beyond the 50,000-entry explorer cap.
 
 **Repeated edits.** `python3 scripts/x11-stability.py --cycles 180` exercised a temporary Rust file on X11 for 198.1 seconds. It verified bytes after each save and after each undo and resave. Sampled open descriptors remained at 10, threads at 29 and children at zero. Median RSS for the first and last five cycles was 96,180 and 96,656 KiB respectively. Peak sampled RSS was 96,660 KiB. Undo history is retained. This short exercise cannot establish absence of leaks.
+
+## 0.1.0-dev.6
+
+Source ad4f3ea, Debian 13 x86-64 VM reporting AMD EPYC 9V45, Linux 6.18.64, glibc 2.41, Rust 1.101.0, default release profile. Xvfb 1400×900, Mesa 25.0.7 llvmpipe software Vulkan, warm filesystem cache. This is a different machine from the dev.5 runs.
+
+- Five launches with `scripts/x11-launch.py` took 242.98, 118.20, 113.79, 109.13 and 118.69 ms to first menu pixels. Median 118.20 ms. Median X11 map time 113.35 ms. Median xdotool return 506.49 ms.
+- Five independent five-second idle samples had 90,028, 90,188, 89,964, 89,320 and 90,476 KiB process RSS (median 87.9 MiB), zero children and 0.2%, 0%, 0%, 0%, 0% CPU.
+- 40 keystrokes confirmed by saving and checking the file. Input to changed pixels was 43.504 ms median, 47.555 ms p95, 70.744 ms p99. This includes event injection and pixel sampling. It cannot establish native hardware refresh rate or display latency.
+- `scripts/x11-large.py --dense` found the marker at byte 3,220,176,896 in a populated 3,221,225,481-byte file and refused a read-only save. Process RSS peaked at 95,448 KiB (93.2 MiB). Return to OCR confirmation took 1.84 seconds including delays and OCR.
+- Earlier dev.6 source 716e71e completed the rustc fixture above (40,220 files) with peak editor RSS of 116,340 KiB. Hardware GPU memory, cold-cache startup, battery use and 120 Hz frame timing remain unmeasured.

@@ -3,7 +3,9 @@
 set -euo pipefail
 test -f /etc/fedora-release
 cat /etc/fedora-release
-dnf -q -y install /packages/*linux-x86_64.rpm
+cpu=$(uname -m)
+[[ "$cpu" == "aarch64" || "$cpu" == "x86_64" ]]
+dnf -q -y install /packages/*linux-"$cpu".rpm
 rpm -V sigil-editor
 test -s /usr/share/applications/sigil-editor.desktop
 test -s /usr/share/icons/hicolor/scalable/apps/sigil-editor.svg

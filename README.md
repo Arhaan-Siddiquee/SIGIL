@@ -4,11 +4,13 @@
 
 SIGIL is an experimental native code editor for local development. Rust, wgpu, winit, egui and COSMIC Text power the desktop shell. The editor can open and save files offline. No account or model is required.
 
-**Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.5/SIGIL-0.1.0-dev.5-windows-x86_64-setup.exe) · [All 12 packages and checksums](https://sigil-editor.vercel.app/#download) · [Release notes](https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.5).
+**Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.6/SIGIL-0.1.0-dev.6-windows-x86_64-setup.exe) · [All 12 packages and checksums](https://sigil-editor.vercel.app/#download) · [Release notes](https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.6).
 
-Dev.5 adds editable references, cross-file rename review and individual hunk selection. Inspect the preview before applying edits. Unchecked changes are dropped on write. Save backups before trying multi-file operations.
+Dev.6 adds a file browser, installable local selection extensions, trusted Lua reload on request, language and workspace preferences, settings transfer and optional local diagnostics. Choose **Browse** with Alt+B in Open path, Open folder and Save as. Alt+Up opens the parent.
 
-The [native checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52319059989) ran on Windows Server 2025 x64, Windows 11 ARM64, Ubuntu 24.04 x64 and ARM64, and macOS 15 on Intel and Apple Silicon. Detailed interactive tests also ran on Debian 13 x64. Windows and Linux packages are unsigned. Mac images have ad hoc signatures without Apple notarization. Check the SHA-256 before installing. Linux users of dev.1 and dev.2 should upgrade for the [D-Bus fix](SECURITY.md).
+Dev.5 added editable references, cross-file rename review and individual hunk selection. Inspect the preview before applying edits. Unchecked changes are dropped on write. Save backups before trying multi-file operations.
+
+The [native checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52383031357) ran on Windows Server 2025 x64, Windows 11 ARM64, Ubuntu 24.04 x64 and ARM64, and macOS 15 on Intel and Apple Silicon. Detailed interactive tests also ran on Debian 13 x64. Windows and Linux packages are unsigned. Mac images have ad hoc signatures without Apple notarization. Check the SHA-256 before installing. Linux users of dev.1 and dev.2 should upgrade for the [D-Bus fix](SECURITY.md).
 
 See [the feature matrix](FEATURE_MATRIX.md) and [test record](PROGRESS.md) for limitations. The MIT license applies to SIGIL. Dependencies retain their own licenses.
 
@@ -30,9 +32,9 @@ The status at top right begins **Restricted**. Only grant session trust to a pro
 
 Use Settings or the Edit settings TOML command. SIGIL_HOME selects a portable configuration folder. Otherwise the app uses the OS configuration directory under sigil. Recovery snapshots can contain private source. Enable **Keep undo after saving** to remember previous revisions between launches. This stores text under the local profile’s undo folder and defaults to off. Use File → Restore after a crash. The optional Agents panel can be compiled out with `--no-default-features` on the editor package.
 
-### Settings in development source
+### Scoped settings and backups
 
-The dev.6 source adds scoped editor preferences, settings transfer and optional local diagnostics. The published dev.5 apps do not include these changes. Use **Settings → Edit TOML** to add rules in your own profile. An example follows.
+Use **Settings → Edit TOML** to add rules in your own profile. An example follows.
 
 ```toml
 [language.rust]
