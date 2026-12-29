@@ -9,6 +9,8 @@ on:
       - 'scripts/test_process_sample.py'
       - 'scripts/process_sample.py'
       - 'scripts/x11-stability.py'
+      - 'scripts/desktop-bench.py'
+      - 'scripts/x11-launch.py'
       - 'scripts/x11-drop.py'
       - 'scripts/x11-accessibility.py'
       - 'scripts/x11-conflicts.py'
@@ -89,6 +91,16 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends at-spi2-core dbus-daemon gir1.2-atspi-2.0 python3-gi libglib2.0-bin
           xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-accessibility.py /usr/bin/sigil-editor
+      - name: Measure empty profile memory, idle CPU and first menu on the installed DEB
+        if: always() && steps.deb.outcome == 'success' && !cancelled()
+        run: |
+          uname -srm
+          lscpu | grep -E 'Architecture|^CPU\(s\)|Model name|^Vendor ID'
+          export SIGIL_RENDER_INFO=1
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-launch.py --bin /usr/bin/sigil-editor --runs 5 > startup.json
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/desktop-bench.py --bin /usr/bin/sigil-editor --idle 5 --runs 5 > idle.json
+          jq -ec '.median' startup.json
+          jq -ec 'select(.child_sampler=="ps-tree-v1" and (.samples|length)==5)' idle.json
       - name: Remove the installed DEB
         if: always() && steps.public.outcome == 'success'
         run: sudo apt-get remove -y sigil-editor
@@ -121,7 +133,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        # Build and mount on macOS 15 in ci.yml. Exercise the same public
+        # artifacts after copying and detaching on a newer OS here.
+        runner: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
