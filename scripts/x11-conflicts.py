@@ -56,6 +56,8 @@ with TemporaryDirectory() as scratch:
         return task.stdout
 
     git("init", "-q", "-b", "main")
+    git("config", "user.name", "SIGIL fixture")
+    git("config", "user.email", "fixture@example.invalid")
     file = root / "merge.txt"
     file.write_text("head\ncommon\ntail\n")
     git("add", "merge.txt")
@@ -108,5 +110,20 @@ with TemporaryDirectory() as scratch:
             wait_for(b"head\ntheirs\ntail\n")
             assert git("ls-files", "-u") == unmerged
             print("Reopened from Three sides, selected a side and saved with no implicit staging.")
+            click(43, 682)  # Back to status
+            click(152, 750)  # Stage opens a command review
+            assert git("ls-files", "-u") == unmerged
+            click(77, 750)  # Cancel
+            assert git("ls-files", "-u") == unmerged
+            click(152, 750)
+            assert git("ls-files", "-u") == unmerged
+            click(26, 750)  # explicitly run Stage
+            for _ in range(60):
+                if not git("ls-files", "-u"):
+                    break
+                time.sleep(.05)
+            assert git("show", ":merge.txt") == file.read_bytes()
+            assert not git("ls-files", "-u")
+            print("Stage required confirmation and indexed exactly the saved resolution.")
         finally:
             editor.terminate()

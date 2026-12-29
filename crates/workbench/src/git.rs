@@ -22,6 +22,32 @@ fn command(root: &Path, args: &[&str]) -> Step {
             "core.fsmonitor=false",
         ],
     );
+    // Starting SIGIL from a hook or another worktree must not redirect an
+    // operation away from the workspace confirmed in the Git panel.
+    git.unset = &[
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_NAMESPACE",
+        "GIT_SHALLOW_FILE",
+        "GIT_PREFIX",
+        "GIT_QUARANTINE_PATH",
+        "GIT_GRAFT_FILE",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_CONFIG_COUNT",
+    ];
+    #[cfg(test)]
+    {
+        // Keep the temporary fixtures independent of user remotes and hooks.
+        git.env.insert(
+            "GIT_CONFIG_GLOBAL".into(),
+            if cfg!(windows) { "NUL" } else { "/dev/null" }.into(),
+        );
+        git.env.insert("GIT_CONFIG_NOSYSTEM".into(), "1".into());
+    }
     git.args.extend(args.iter().map(Into::into));
     for (k, v) in [
         ("GIT_TERMINAL_PROMPT", "0"),
@@ -291,6 +317,7 @@ enum Action {
     Merge(String),
     Plan(String),
     Run(Step),
+    NewFolder(Step, PathBuf),
     Rewrite(Rebase),
 }
 struct Update {
@@ -299,6 +326,46 @@ struct Update {
     view: Option<View>,
     message: String,
 }
+/// Recheck after confirmation, on the worker, before Git creates a new checkout.
+fn new_folder(root: &Path, dest: &Path) -> Result<()> {
+    let canonical = root.canonicalize().map_err(|e| e.to_string())?;
+    let mut next = root.to_owned();
+    let mut parts = dest.components().peekable();
+    while let Some(component) = parts.next() {
+        let Component::Normal(name) = component else {
+            return Err("Destination must be relative to this workspace".into());
+        };
+        if name.eq_ignore_ascii_case(".git") {
+            return Err("Choose a folder outside the Git metadata directory".into());
+        }
+        next.push(name);
+        match next.symlink_metadata() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.to_string()),
+            Ok(info) => {
+                if parts.peek().is_none() {
+                    return Err("This destination already exists. Choose a new folder.".into());
+                }
+                if !info.is_dir()
+                    || info.is_symlink()
+                    || !next
+                        .canonicalize()
+                        .map_err(|e| e.to_string())?
+                        .starts_with(&canonical)
+                {
+                    return Err(
+                        "Choose a folder beneath the workspace without linked parents".into(),
+                    );
+                }
+            }
+        }
+    }
+    if next == root {
+        return Err("Choose a new folder".into());
+    }
+    Ok(())
+}
+
 fn work(root: &Path, act: Action, stop: &Cancel) -> Result<Update> {
     let mut repo = root.to_owned();
     let mut status = None;
@@ -330,6 +397,11 @@ fn work(root: &Path, act: Action, stop: &Cancel) -> Result<Update> {
             view = Some(View::Merge(root.join(p), fields));
         }
         Action::Plan(base) => view = Some(View::Plan(Rebase::load(root, &base, stop)?)),
+        Action::NewFolder(cmd, dest) => {
+            stop.check()?;
+            new_folder(root, &dest)?;
+            return work(root, Action::Run(cmd), stop);
+        }
         Action::Run(cmd) => {
             let mut bytes = vec![];
             let mut truncated = false;
@@ -432,6 +504,13 @@ const OPS: &[Op] = &[
     op!("Apply stash", ["stash", "apply", "$"], "stash@{0}", true),
     op!("Cherry-pick", ["cherry-pick", "$"], "commit", true),
     op!("Merge", ["merge", "--no-edit", "$"], "branch", true),
+    op!("Continue merge", ["merge", "--continue"], "", true),
+    op!(
+        "Continue cherry-pick",
+        ["cherry-pick", "--continue"],
+        "",
+        true
+    ),
     op!("Prepare interactive rebase", [], "base, e.g. HEAD~3", false),
     op!("Continue rebase", ["rebase", "--continue"], "", true),
     op!("Abort rebase", ["rebase", "--abort"], "", true),
@@ -480,6 +559,7 @@ fn operation(root: &Path, op: Op, a: &str, b: &str) -> Result<Action> {
         if !path.components().all(|c| matches!(c, Component::Normal(_))) {
             return Err("Choose a new subdirectory of the workspace".into());
         }
+        return Ok(Action::NewFolder(command(root, &args), path.to_owned()));
     }
     Ok(Action::Run(command(root, &args)))
 }
@@ -534,7 +614,7 @@ impl Git {
         let mut path = None;
         if let Some(pending) = self.pending.take() {
             match &pending {
-                Action::Run(cmd) => {
+                Action::Run(cmd) | Action::NewFolder(cmd, _) => {
                     ui.strong("Review Git command");
                     ui.monospace(cmd.display());
                 }
@@ -895,95 +975,4 @@ impl Git {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn repo() -> tempfile::TempDir {
-        let temp = tempfile::tempdir().unwrap();
-        let p = temp.path();
-        let stop = Cancel::default();
-        for args in [
-            &["init", "-b", "main"][..],
-            &["config", "user.name", "Fixture"],
-            &["config", "user.email", "fixture@example.invalid"],
-            &["config", "commit.gpgsign", "false"],
-            &["config", "core.autocrlf", "false"],
-        ] {
-            run(p, args, &stop).unwrap();
-        }
-        temp
-    }
-    #[test]
-    fn parse_paths_and_conflicts() {
-        let parsed =
-            parse_status("## main\0R  new name\0old name\0UU conflicted\0?? with\nnewline\0")
-                .unwrap();
-        assert_eq!(parsed.files[0].old.as_deref(), Some("old name"));
-        assert!(parsed.files[1].conflict());
-        assert_eq!(parsed.files[2].path, "with\nnewline");
-        assert!(parse_status("## main\0R  broken\0").is_err());
-    }
-    #[test]
-    fn interactive_staging_and_commit() {
-        let temp = repo();
-        let p = temp.path();
-        let stop = Cancel::default();
-        let name = "-a [file].txt";
-        let path = p.join(name);
-        std::fs::write(&path, "one\ntwo\nthree\n").unwrap();
-        let status = scan(p, &stop).unwrap();
-        assert!(!status.tracked);
-        status.files[0]
-            .stage(p, false, false)
-            .capture(&stop)
-            .unwrap();
-        assert!(scan(p, &stop).unwrap().files[0].staged());
-        run(p, &["commit", "-m", "Initial"], &stop).unwrap();
-        let modified = "one\nnew\ntwo\nnewer\nthree\n";
-        std::fs::write(&path, modified).unwrap();
-        let mut d = diff(p, name, false, &stop).unwrap();
-        let line = d.hunks[0].lines().position(|s| s == "+new").unwrap();
-        d.selected.insert((0, line));
-        d.patch(p, 0).unwrap().capture(&stop).unwrap();
-        let show = || run(p, &["show", &format!(":{name}")], &stop).unwrap();
-        assert_eq!(show(), "one\nnew\ntwo\nthree\n");
-        diff(p, name, true, &stop)
-            .unwrap()
-            .patch(p, 0)
-            .unwrap()
-            .capture(&stop)
-            .unwrap();
-        assert_eq!(show(), "one\ntwo\nthree\n");
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), modified);
-        diff(p, name, false, &stop)
-            .unwrap()
-            .patch(p, 0)
-            .unwrap()
-            .capture(&stop)
-            .unwrap();
-        assert_eq!(show(), modified);
-        run(p, &["commit", "-m", "Second"], &stop).unwrap();
-        assert!(scan(p, &stop).unwrap().files.is_empty());
-    }
-    #[test]
-    fn rewrites_only_reviewed_clean_history() {
-        let temp = repo();
-        let p = temp.path();
-        let stop = Cancel::default();
-        for name in ["Initial", "A", "B"] {
-            std::fs::write(p.join(name), name).unwrap();
-            run(p, &["add", "--", name], &stop).unwrap();
-            run(p, &["commit", "-m", name], &stop).unwrap();
-        }
-        let mut plan = Rebase::load(p, "HEAD~2", &stop).unwrap();
-        plan.todo[1].0 = "fixup".into();
-        plan.run(p, &stop).unwrap();
-        assert_eq!(
-            run(p, &["rev-list", "--count", "HEAD"], &stop)
-                .unwrap()
-                .trim(),
-            "2"
-        );
-        assert!(plan.run(p, &stop).is_err());
-        assert!(p.join("A").exists() && p.join("B").exists());
-    }
-}
+mod tests;

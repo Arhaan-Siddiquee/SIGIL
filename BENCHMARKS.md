@@ -94,6 +94,10 @@ Source ad4f3ea, Debian 13 x86-64 VM reporting AMD EPYC 9V45, Linux 6.18.64, glib
 - `scripts/x11-large.py --dense` found the marker at byte 3,220,176,896 in a populated 3,221,225,481-byte file and refused a read-only save. Process RSS peaked at 95,448 KiB (93.2 MiB). Return to OCR confirmation took 1.84 seconds including delays and OCR.
 - Earlier dev.6 source 716e71e completed the rustc fixture above (40,220 files) with peak editor RSS of 116,340 KiB. Hardware GPU memory, cold-cache startup, battery use and 120 Hz frame timing remain unmeasured.
 
+### Downloaded package check
+
+The [public x64 DEB](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.6/SIGIL-0.1.0-dev.6-linux-x86_64.deb) matched the pinned digest. Its extracted binary was measured independently of the source build on Debian 13 with the above AMD EPYC 9V45, Xvfb and software Vulkan configuration. Five warm launches produced median map time 144.32 ms and first menu pixels at 151.54 ms. The five idle RSS samples were 88,812, 88,464, 88,364, 88,524 and 88,612 KiB (median 86.4 MiB). The five-second samples showed 0–0.399% CPU and no children. The 40-character X11 save check yielded p50 43.468 ms, p95 47.626 ms and p99 82.370 ms. The website's 118 ms value describes the local release build. Both are virtual machine measurements with warm caches.
+
 ## Language server process costs
 
 Run `SIGIL_BENCH_PROCESSES=1 python3 scripts/x11-rename.py target/release/sigil-editor` on a fresh 1400×900 Linux X11 desktop, with xdotool, ImageMagick, English Tesseract, ps, Node 24.24.0, TypeScript 5.9.3 and typescript-language-server 6.1.0. To exercise the native preset in dev.7 source put TypeScript 7.1.2 on PATH and set `SIGIL_TS_NATIVE=1`. Only the generated two-file fixture receives workspace trust. The probe reads Linux smaps_rollup for the editor and its process tree at three points. PSS apportions shared pages. Sizes are in KiB.

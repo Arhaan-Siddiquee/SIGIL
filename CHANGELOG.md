@@ -3,6 +3,7 @@
 ## Unreleased · 0.1.0-dev.7
 
 - Choose ours, theirs, both or the diff3 base for individual conflict blocks. Review in the working buffer, undo a choice and save or stage separately.
+- Continue a merge or cherry-pick after reviewing and staging resolved files. Recheck clone and worktree paths and isolate Git panel commands from unrelated repository environment variables.
 - Configure additional packs and disabled tools per module in a workspace.
 - Choose the TypeScript 7 native server from the Language launcher. Correct guidance for tsserver and SQL server dependencies.
 

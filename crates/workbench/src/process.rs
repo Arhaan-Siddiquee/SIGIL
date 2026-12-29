@@ -82,6 +82,7 @@ pub(crate) struct Step {
     pub exe: OsString,
     pub args: Vec<OsString>,
     pub env: BTreeMap<String, String>,
+    pub unset: &'static [&'static str],
     pub cwd: PathBuf,
     pub stdin: Vec<u8>,
     pub timeout: Option<Duration>,
@@ -112,6 +113,9 @@ impl Step {
     pub fn run(&self, cancel: &Cancel, mut receive: impl FnMut(bool, &[u8])) -> Result<()> {
         cancel.check()?;
         let mut cmd = Command::new(&self.exe);
+        for name in self.unset {
+            cmd.env_remove(name);
+        }
         cmd.args(&self.args)
             .envs(&self.env)
             .current_dir(&self.cwd)
