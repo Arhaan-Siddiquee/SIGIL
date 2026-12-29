@@ -76,6 +76,7 @@ const captions = {
   cursors: ['Ctrl D','Select a word. Press again to add the next occurrence, then type to edit them together.'],
   palette: ['Ctrl Shift P','Type “history” and press Enter to explore branches of the undo tree.'],
   review: ['Language', 'Review a TypeScript rename across two files. The checkboxes select each change to save.'],
+  merge: ['Git', 'The frame time changed on both branches. Compare the base, ours and theirs before choosing which value to keep.'],
   automation: ['Automation', 'The installed Upper extension converts lowercase ASCII letters in the selection to uppercase. The panel shows its access, digest and controls.'],
   search: ['Ctrl Shift F','Search across the workspace, then review the matching source excerpts.']
 };
@@ -227,18 +228,38 @@ function setupDownloads() {
   processor.addEventListener('change',show);
   for (const tab of all('[data-os]')) tab.onclick=()=>{ selected=tab.dataset.os; processor.value='all'; show(); };
   show();
+  // Previews come only from the manifest checked by the release workflow.
+  // A stable release must cover the existing download options before it
+  // can replace that manifest. GitHub can expose assets during upload.
+  function completeStable(release) {
+    if (release?.prerelease !== false || release.draft !== false ||
+        !/^v\d+\.\d+\.\d+$/.test(release.tag_name) ||
+        !Number.isFinite(Date.parse(release.published_at))) return false;
+    const files=packages(release);
+    if (!files.length || files.some(f=>f.state!=='uploaded')) return false;
+    const key=f=>f.os+'-'+f.cpu+f.format;
+    const formats=new Set(files.map(key));
+    return formats.size===files.length && availablePackages().every(f=>formats.has(key(f)));
+  }
   async function latest() {
     const ctrl=new AbortController(), timeout=setTimeout(()=>ctrl.abort(),6000);
     try {
       const r=await fetch('https://api.github.com/repos/'+repo+'/releases?per_page=25',
         {signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
       if(!r.ok) return;
-      const good=(await r.json()).filter(r=>packages(r).length);
-      const newest=good.sort((a,b)=>Number(a.prerelease)-Number(b.prerelease) ||
-        String(b.published_at).localeCompare(String(a.published_at)))[0];
-      if (newest && (!current || (current.prerelease && !newest.prerelease) ||
-         (current.prerelease === newest.prerelease && newest.published_at > current.published_at) ||
-         (newest.tag_name === current.tag_name && packages(newest).length > packages(current).length))) {
+      const releases=await r.json();
+      if (!Array.isArray(releases)) return;
+      let newest=releases.filter(completeStable)
+        .sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at))[0];
+      if (!newest && releases.length===25) {
+        const fallback=await fetch('https://api.github.com/repos/'+repo+'/releases/latest',
+          {signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+        if (!fallback.ok) return;
+        const stable=await fallback.json();
+        if (completeStable(stable)) newest=stable;
+      }
+      if (newest && (!current || current.prerelease ||
+          Date.parse(newest.published_at)>Date.parse(current.published_at))) {
         ++check;
         picker.value='';
         verdict.textContent='';

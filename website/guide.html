@@ -11,7 +11,7 @@
 <div class="number">SIGIL &nbsp; / &nbsp; Documentation</div>
 <h1>Getting <em>started.</em></h1>
 <p>Use the development preview on a backed-up project. Editing works offline. Language servers, compilers and optional agents come from your own development environment.</p>
-<div class="links"><a href="#install">Install</a><a href="#keys">Keys</a><a href="#review">Review</a> <a href="#settings">Settings</a><a href="#tools">Tools</a><a href="#extensions">Extensions</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></div>
+<div class="links"><a href="#install">Install</a><a href="#keys">Keys</a><a href="#review">Review</a><a href="#conflicts">Merge</a><a href="#settings">Settings</a><a href="#tools">Tools</a><a href="#extensions">Extensions</a><a href="#privacy">Privacy</a><a href="#faq">FAQ</a></div>
 <section id="install"><h2>Install SIGIL</h2>
 <p>Choose a published build on the <a class="inline" href="./#download">download page</a>. Match your CPU architecture and compare the file's SHA-256 with the published checksum. Expand <strong>Check a downloaded file</strong> on the downloads page to compare your package with the current release without uploading it. For older versions, use the SHA-256 manifest from that version on GitHub. The prerelease has no trusted publisher signature.</p>
 <h3 id="processor">Choose your processor</h3>
@@ -40,13 +40,20 @@ cargo run --locked --release -p sigil-editor -- .</code></pre>
 <section id="review"><h2>Review a rename</h2>
 <p>You can inspect a language server’s proposed edits before they touch disk. Try this in a backed-up TypeScript project with a function exported from one file and used in another.</p>
 <ol>
-<li>Use the tested pair of TypeScript 5.9.3 and <code>typescript-language-server</code> 6.1.0 on your PATH. If you use TypeScript 7.1.2 instead, set the launcher executable to <code>tsc</code> and arguments to <code>["--lsp", "--stdio"]</code>. Open the project folder in SIGIL and save any changes to the files you will rename.</li>
+<li>Use the tested pair of TypeScript 5.9.3 and <code>typescript-language-server</code> 6.1.0 on your PATH. For TypeScript 7.1.2, put <code>tsc</code> on your PATH. In dev.7, with a TypeScript file open, choose <strong>Language → Launcher → TypeScript server → TypeScript 7 · native</strong>. Check that the launcher shows <code>tsc</code> with <code>["--lsp","--stdio"]</code>. Open the project folder in SIGIL and save any changes to the files you will rename.</li>
 <li>Trust the workspace only if you trust its code. Put the cursor inside the function name. Open <strong>Language</strong>, check the launcher and choose <strong>Start session</strong>.</li>
 <li>Choose <strong>References</strong> to inspect uses. Enter a new name and choose <strong>Rename</strong>, then <strong>Open editable excerpts</strong>. You can still edit the proposal.</li>
 <li>Choose <strong>Review</strong> in Search. Select a filename to see its changes. Check the files and hunks to include. Writing discards unchecked edits. A partial rename can leave unresolved imports.</li>
 <li>Write the selected files and run the project checks. Use <strong>Undo last write</strong> to restore the group before editing those files again.</li>
 </ol>
 <p>SIGIL refuses stale writes and multi-file operations that cross the active root. If a file changed on disk, review it and request the rename again.</p></section>
+<section id="conflicts"><h2>Resolve a Git conflict</h2>
+<p>In dev.7, open a file containing Git conflict markers and choose <strong>Edit → Resolve conflicts</strong>. You can use this route without running Git.</p>
+<ol>
+<li>To compare the common base with both versions, open the trusted repository root. Choose <strong>Git → Refresh</strong>, then <strong>Three sides</strong> on a conflicted file. Choose <strong>Open working file</strong> and <strong>Resolve conflicts in this buffer</strong>.</li>
+<li>Read each block. Pick <strong>Take ours</strong> or <strong>Take theirs</strong>. <strong>Keep both</strong> puts ours first. <strong>Take base</strong> needs a base section in the conflict markers. Undo reverses a choice. After manual edits, reopen the review to scan again.</li>
+<li>Review and save the complete file. Return to Git status, choose <strong>Stage</strong> and confirm. Repeat for each file, run the project checks, then confirm the appropriate continuation command for a merge, cherry-pick or rebase.</li>
+</ol><p>Inspect nested or malformed markers manually. Check the branch contents carefully during a rebase, when Git uses the rebased history as ours.</p></section>
 <section id="settings"><h2>Local configuration</h2><p>Use <strong>Edit settings TOML</strong> to open <code>settings.toml</code> in the platform configuration directory under <code>sigil</code>. Set <code>SIGIL_HOME</code> to choose another directory. Start with these settings.</p>
 <pre><code>theme = "Graphite"
 accent = "#8bf4c4"
@@ -78,8 +85,12 @@ size = 16.0</code></pre>
 <section id="tools"><h2>Languages and tools</h2>
 <p>The native desktop uses Rust, wgpu, COSMIC Text, a Ropey text buffer and background Tree-sitter parsing. Syntax fixtures cover Rust, C, C++, Go, Python, Java, Kotlin, Swift, JavaScript, TypeScript, JSX, TSX, HTML, CSS, JSON, YAML, TOML, Markdown, Bash and SQL.</p>
 <p>To use completion, install the relevant language server. In a trusted folder, open Language, check the launcher and start a session. Debug adapters start separately. For a shell choose Terminal and then + Shell. Use Git → Refresh at a repository root. The Packs panel displays project tools and their arguments before running them.</p>
+<p>To enable Python and turn off Web for one folder, add this table to <code>.sigil/tasks.toml</code> at the workspace root. Replace <code>apps/shop</code> with an existing relative path, then select <strong>Packs → Rescan</strong>.</p>
+<pre><code>[modules."apps/shop"]
+add_packs = ["Python"]
+disabled_packs = ["Web"]</code></pre>
 <p>Set up <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/tree/main/crates/language">servers and adapters</a> or configure <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/tree/main/crates/workbench">tasks and mobile toolchains</a>. Android needs a JDK and SDK. Apple builds need a genuine Mac with Xcode. The Android pack built a debug APK and AAB. Xcode 16.4 built and tested a Swift package.</p>
-<p>The <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52132093745">mobile validation run</a> installed and launched an app on an Android 34 emulator, checked Logcat and instrumentation, and launched a SwiftUI app in the iOS 26.2 simulator. Physical devices, signing and the remote Mac bridge still need testing.</p></section>
+<p>The <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52449279945">mobile validation run</a> installed and launched an app on an Android 34 emulator, checked Logcat and instrumentation, and launched a SwiftUI app in the iOS 26.2 simulator. Physical devices, signing and the remote Mac bridge still need testing.</p></section>
 <section id="extensions"><h2>Write a text transform</h2><p>Create a local folder with <code>extension.toml</code> and <code>module.wat</code>. This example replaces every space in a selection with an underscore.</p>
 <pre><code>api = 1
 name = "Underscores"

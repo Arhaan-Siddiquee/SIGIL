@@ -1,6 +1,7 @@
 """Repeated editing and undo with X11 focus, memory and descriptor sampling.
 Use an isolated Xvfb session. Emits JSON for comparisons across similar hosts.
 """
+from process_sample import descendants
 import argparse
 import json
 import os
@@ -37,12 +38,7 @@ def save(value):
 def sample():
     status = (proc / "status").read_text().splitlines()
     rss = int(next(line for line in status if line.startswith("VmRSS:")).split()[1])
-    kids = set()
-    for path in (proc / 'task').glob('*/children'):
-        try:
-            kids.update(path.read_text().split())
-        except FileNotFoundError:
-            pass
+    kids = descendants(app.pid)
     return dict(rss_kib=rss, descriptors=len(list((proc / 'fd').iterdir())),
                 threads=len(list((proc / 'task').iterdir())), children=len(kids))
 
@@ -83,6 +79,7 @@ with tempfile.TemporaryDirectory() as base:
     assert doc.read_bytes() == initial
     result = {
         "version": sp.check_output([args.bin, "--version"], text=True).strip(),
+        "child_sampler": "ps-tree-v1",
         "cycles": len(samples), "wall_seconds": round(time.monotonic() - start, 1),
         "first_five_median": {k: statistics.median(r[k] for r in samples[:5]) for k in samples[0]},
         "last_five_median": {k: statistics.median(r[k] for r in samples[-5:]) for k in samples[0]},
