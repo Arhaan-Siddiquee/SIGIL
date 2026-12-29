@@ -94,13 +94,14 @@ jobs:
       - name: Measure empty profile memory, idle CPU and first menu on the installed DEB
         if: always() && steps.deb.outcome == 'success' && !cancelled()
         run: |
+          set -euo pipefail
           uname -srm
           lscpu | grep -E 'Architecture|^CPU\(s\)|Model name|^Vendor ID'
-          export SIGIL_RENDER_INFO=1
-          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-launch.py --bin /usr/bin/sigil-editor --runs 5 > startup.json
-          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/desktop-bench.py --bin /usr/bin/sigil-editor --idle 5 --runs 5 > idle.json
-          jq -ec '.median' startup.json
-          jq -ec 'select(.child_sampler=="ps-tree-v1" and (.samples|length)==5)' idle.json
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-launch.py --bin /usr/bin/sigil-editor --runs 5 | tee startup.log
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/desktop-bench.py --bin /usr/bin/sigil-editor --idle 5 --runs 5 | tee idle.log
+          # Desktop diagnostics can precede the Python result on stdout.
+          grep '^{"samples":' startup.log | jq -ecs 'select(length==1) | .[0] | select((.samples|length)==5 and .median.menu_pixels_ms>0) | .median'
+          sed -n '/^{$/,/^}$/p' idle.log | jq -ecs 'select(length==1) | .[0] | select(.child_sampler=="ps-tree-v1" and (.samples|length)==5 and all(.samples[]; .rss_kib>0))'
       - name: Remove the installed DEB
         if: always() && steps.public.outcome == 'success'
         run: sudo apt-get remove -y sigil-editor
