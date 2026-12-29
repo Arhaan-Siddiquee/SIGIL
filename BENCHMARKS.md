@@ -122,7 +122,7 @@ Both release-mode runs used the Debian 13 EPYC 9V45 software-rendered configurat
 The local release binary used the native sources in d805937 on Debian 13 x86-64, Linux 6.18.64, glibc 2.41, AMD EPYC 9V45 VM, Rust 1.101.0, release opt-level 2, Xvfb 1400×900 and Mesa 25.0.7 llvmpipe software Vulkan. The filesystem cache was warm. Each command below ran on a separate X11 display.
 
 - `scripts/x11-launch.py --runs 5` observed menu pixels at 209.34, 148.81, 139.55, 124.24 and 133.77 ms. The median was 139.55 ms and the median window map event was 130.42 ms.
-- `scripts/desktop-bench.py --runs 5 --idle 5` measured 88,720, 88,784, 88,860, 88,124 and 88,808 KiB RSS. The median was 86.7 MiB. No CPU ticks were observed in these five short samples. The website rounds this median to 87 MiB.
+- `scripts/desktop-bench.py --runs 5 --idle 5` measured 88,720, 88,784, 88,860, 88,124 and 88,808 KiB RSS. The median was 86.7 MiB. No CPU ticks were observed in these five short samples. This measurement used the local release binary with a Vulkan override.
 - `scripts/x11-input.py --count 40` verified all 40 characters. The time from key injection to changed pixels was 43.378 ms p50, 48.902 ms p95 and 60.754 ms p99. These timings include sampling and do not establish a hardware frame rate.
 - `scripts/x11-large.py target/release/sigil-editor --dense` opened 3,221,225,481 bytes, found the last page at byte 3,220,176,896 and rejected writing. Peak editor RSS was 94,848 KiB (92.6 MiB). The 1.84 s from Return to confirmation includes deliberate delays and OCR.
 
@@ -133,3 +133,34 @@ The dev.7 release binary completed 300 edit, save, undo and resave cycles in 311
 After correcting the child counter, five independent five-second samples per version showed zero descendants at each sampling point and no measured idle CPU ticks. The downloaded dev.6 x64 DEB had RSS of 88,800, 88,612, 88,892, 88,496 and 88,392 KiB. The dev.7 source binary had 88,848, 88,680, 88,332, 88,308 and 88,580 KiB. Point samples cannot detect every short-lived process.
 
 A second 300-cycle dev.7 run using the corrected sampler passed in 312.9 seconds. First and last five-sample medians were 95,872 and 95,812 KiB, with a maximum of 96,500 KiB. All 300 process samples saw zero descendants, 10 descriptors and 29 threads. This run overlapped with other checks.
+
+### Downloaded dev.7 x64 DEB
+
+The [published DEB](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.7/SIGIL-0.1.0-dev.7-linux-x86_64.deb) matched the pinned SHA-256. Tests ran on the extracted executable, using the same virtual Debian 13 host, warm caches, X11 and software Vulkan as the dev.7 source measurements. Its Debian metadata requires glibc 2.39 or newer.
+
+- Five starts gave menu pixels at 127.00, 117.20, 119.61, 159.93 and 171.85 ms, median 127.00 ms. Median X11 map time was 122.56 ms.
+- Idle RSS values were 88,972, 88,628, 88,412, 88,628 and 88,808 KiB, median 86.6 MiB. CPU was 0–0.2% of one core in five five-second windows. The corrected process sampler saw no descendants at those points.
+- All 40 saved characters matched. Key injection to visible pixel change measured p50 43.455 ms, p95 47.325 ms and p99 47.740 ms. This measures the full probe path in a VM.
+- The dense 3 GiB search found the last page, rejected a read-only save and peaked at 94,516 KiB RSS. Return to OCR confirmation took 1.84 seconds with harness delays.
+
+### Scaling and hosted software rendering
+
+The public x64 DEB was also measured at three scales on Debian 13 with software Vulkan. The 1× runs above used the default 1240×795 window. At 1.5× on a 2000×1300 Xvfb screen, the idle RSS median of three launches was 101.3 MiB. At 2× on a 2560×1660 screen it was 123.8 MiB. Use `WINIT_X11_SCALE_FACTOR=1.5` or `2` with the same idle test. A separate `scripts/x11-drop.py` run confirmed the scaled geometry, resize and clipboard on each display.
+
+[GitHub Actions 52496892021](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52496892021) ran the installed public DEBs on Ubuntu 24.04, Xvfb 1400×900 and Mesa 25.2.8 llvmpipe Vulkan. For 20 edit cycles, x64 maximum sampled RSS was 166,304 KiB and ARM64 169,172 KiB. Each reported at most 16 descriptors and 30 threads. Both sampled zero descendants. These samples include a Rust document and edits. The idle targets concern empty workspaces.
+
+To check a second rendering path on the same Debian 13 VM, launch the public x64 DEB binary with `WGPU_BACKEND=gl LIBGL_ALWAYS_SOFTWARE=1`. The probe reported llvmpipe OpenGL 4.5, Mesa 25.0.7. Forced recovery, edit, save and undo passed under the network guard. At 1× with five samples each, warm first menu pixels took a median 179.87 ms and idle RSS was 96.1 MiB, with zero observed CPU ticks or descendants. Forty keys gave p50 43.415 ms and p95 47.694 ms. Software Vulkan on this host took 127 ms and used 86.6 MiB at idle. Switching to GL did not reduce memory here. Neither run exercises a physical GPU.
+
+### Default backend selection and empty workspaces
+
+The website uses default SIGIL backend selection for its table. The version, package and virtual display size stayed the same across the Debian x64 runs. For the default measurement, unset `WGPU_BACKEND` while keeping the llvmpipe Vulkan driver available. The [hosted Ubuntu run](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52498570352) uses the installed public DEBs. Both hosted systems reported four virtual CPUs, Linux 7.0.0-1020-azure, glibc 2.39 and Mesa software rendering. Each host ran `scripts/x11-launch.py --runs 5` and `scripts/desktop-bench.py --idle 5 --runs 5` on 1400×900 Xvfb with warm caches. Linux process RSS includes shared mappings. Five samples per host showed zero descendants.
+
+System | Median first menu | RSS samples in KiB | Median RSS | Idle CPU range
+---|---|---|---|---
+Debian 13 x64 EPYC 9V45 | 198.13 ms | 104580, 104292, 104176, 104004, 104272 | 101.8 MiB | 0–0.2%
+Ubuntu 24.04 x64 EPYC 7763 | 103.05 ms | 156532, 156268, 156260, 156068, 156152 | 152.6 MiB | 0–0.2%
+Ubuntu 24.04 ARM64 Neoverse N2 | 90.93 ms | 159736, 159552, 159716, 159692, 159604 | 155.9 MiB | 0%
+
+On Debian, 40 saved characters gave 43.344 ms p50, 47.383 ms p95 and 47.992 ms p99 from key injection to changed pixels. A populated 3 GiB read-only search reached the final page, refused saving and peaked at 110,600 KiB (108.0 MiB). The 1.97 s confirmation time includes OCR and harness delays. Offline editing and forced recovery passed on this default path.
+
+Both hosted runs missed the empty-workspace target of under 150 MB. On Debian, default adapter selection and explicit Vulkan both rendered through llvmpipe Vulkan. Explicit selection used 15.3 MiB less median RSS. The default egui-wgpu instance enables primary and OpenGL backends. Avoiding the extra backend is worth testing on hardware, with fallback preserved for systems lacking Vulkan. The measurements cannot isolate driver versus host costs on Ubuntu. The desktop still uses automatic selection. No 120 Hz, battery or hardware GPU result is inferred.

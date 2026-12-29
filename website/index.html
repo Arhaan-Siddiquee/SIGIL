@@ -46,8 +46,18 @@
 <details><summary>Choose an AI provider</summary><p>AI starts disabled. Configure an external agent or compatible endpoint, inspect the exact context and explicitly send it. Review proposed changes in the search panel.</p><a class="inline" href="guide.html#privacy">Privacy and network behavior ↗</a></details>
 </div></section>
 <section class="wrap band bench" id="performance"><div class="number">03 &nbsp; / &nbsp; Engineering notes</div>
-<h2>Measured on <em>Linux.</em></h2><div class="metrics" id="metrics"><div><strong>140 ms</strong>First painted menu<br>Median of five launches</div><div><strong>87 MiB</strong>Process memory at idle<br>Median of five samples</div><div><strong>3 GiB</strong>Populated text file<br>Search to the final MiB</div></div>
-<p id="method">The dev.7 release build ran on Debian 13 in an AMD EPYC 9V45 virtual machine with X11 and Mesa software rendering. In 40 keystrokes, the median delay to a visible response was 43 ms. Search in a read-only 3 GiB file peaked at 93 MiB of process memory. Disk caches were warm. Physical GPU performance and 120 Hz operation remain unverified.</p>
+<h2>Measured on <em>Linux.</em></h2>
+<p id="method">These tests used the published dev.7 packages. The three virtual machines ran X11 with Mesa software rendering and warm disk caches. Each row shows the median of five launches and five idle samples.</p>
+<table class="results"><caption>Empty workspace · default graphics settings</caption>
+<thead><tr><th scope="col">System</th><th scope="col">First menu</th><th scope="col">Idle RSS</th></tr></thead>
+<tbody>
+<tr><th scope="row">Debian 13 · x64</th><td>198.13 ms</td><td>101.8 MiB</td></tr>
+<tr><th scope="row">Ubuntu 24.04 · x64</th><td>103.05 ms</td><td>152.6 MiB</td></tr>
+<tr><th scope="row">Ubuntu 24.04 · ARM64</th><td>90.93 ms</td><td>155.9 MiB</td></tr>
+</tbody></table>
+<p>Both Ubuntu runs exceeded the 150 MB idle memory target. RSS is the memory resident in the editor process, including shared pages. On Debian, selecting Vulkan explicitly reduced the median to 86.6 MiB.</p>
+<div class="metrics" id="metrics"><div><strong>43 ms</strong>Median key to visible change<br>40 keys on Debian x64</div><div><strong>3 GiB</strong>Populated text file<br>Read-only search to the final MiB</div><div><strong>108 MiB</strong>Peak editor memory<br>During that search on Debian</div></div>
+<p>Startup measures time to the first menu pixels. The input test includes keystroke injection and pixel sampling. Physical GPU performance and 120 Hz operation remain unverified.</p>
 <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/BENCHMARKS.md">Read the methodology ↗</a>
 </section>
 <section id="download"><div class="wrap band">

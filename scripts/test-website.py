@@ -123,6 +123,9 @@ with sync_playwright() as p:
             page.locator(f'[data-shot={shot}]').click()
             page.wait_for_function('s => {const im = document.querySelector("#shot"); return im.complete && im.naturalWidth > 0 && im.src.endsWith(s+".webp")}', arg=shot)
             assert page.locator('#full-shot').get_attribute('href').endswith(shot + '.webp')
+        assert page.locator('.results tbody tr').count() >= 3
+        assert 'Idle RSS' in page.locator('.results thead').inner_text()
+        assert page.locator('.results').evaluate('t => t.getBoundingClientRect().right <= innerWidth')
         page.locator('.theme').click()
         assert 'light' in page.locator('html').get_attribute('class')
         seen = set()

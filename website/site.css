@@ -31,3 +31,10 @@ h1,h2{font-weight:500;letter-spacing:-.075em;line-height:1.02;text-wrap:balance}
 .guide pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 .guide pre code{white-space:inherit}
 @media(max-width:650px){.previewHead .tabs{justify-content:flex-start}.previewHead .tabs button{padding:8px}.guide pre{font-size:13px;padding:14px}.guide table{table-layout:fixed}.guide th,.guide td{padding:11px 4px}}
+.results{border-collapse:collapse;width:100%;margin:32px 0 24px;font-variant-numeric:tabular-nums}
+.results caption{text-align:left;color:var(--sub);font:13px/1.6 var(--mono);margin-bottom:14px}
+.results :is(th,td){padding:14px 0;font-weight:400}
+.results thead th{color:var(--sub)}
+.results tr>:nth-child(n+2){text-align:right}
+.results tbody td{color:var(--mint);font-family:var(--mono)}
+@media(max-width:650px){.results :is(th,td){font-size:12px;padding:11px 2px}.results tbody td{white-space:nowrap}.results tr>:first-child{width:38%}}
