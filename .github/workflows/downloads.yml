@@ -12,7 +12,7 @@ jobs:
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.event.repository.private == false &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      github.event.head_commit.message == 'Publish dev.7 for six verified targets from runs 52492649493 and 52451220921'
+      github.event.head_commit.message == 'Keep Apple Silicon and Intel job records separate when publishing dev.7'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -53,7 +53,7 @@ jobs:
           jq -e '.jobs[] | select(.id==162257535685 and .name=="policy" and .conclusion=="success") | .id' arm-jobs.json
           mkdir dist
           retrieve() {
-            jq -e --argjson id "$1" --arg job "native (${3#native-})" '.jobs[] | select(.id==$id and .conclusion=="success" and .name==$job) | .name' jobs.json
+            jq -e --argjson id "$1" --arg job "native (${3#native-})" '.jobs[] | select(.id==$id and .conclusion=="success" and .name==$job) | .name' "${5:-jobs.json}"
             gh api "repos/$GH_REPO/actions/artifacts/$2" > file.json
             jq -e --arg sha "$BASE" --argjson run "$RUN" --arg name "$3" --arg digest "sha256:$4" '.name==$name and .digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$sha and .expired==false' file.json
             gh api "repos/$GH_REPO/actions/artifacts/$2/zip" > target.zip
@@ -64,7 +64,7 @@ jobs:
           retrieve 162394391745 18132432643 native-windows-11-arm 1e4bea71467118b26c9e07d9412bb60faad6edb8c8b1c02d377667b1342ee1e7
           retrieve 162394391603 18134075445 native-ubuntu-24.04 2bbbf1bd033d81882596f64303f75c83576d1f865ae5132940315f7cdcc365a7
           retrieve 162394391273 18133666711 native-ubuntu-24.04-arm 4a7fe814711b39ac4faaffb28401d9a0e8160e9ab9a3776eacc973b7ecfbf042
-          ( BASE=$ARM_SOURCE; RUN=$ARM_RUN; cp arm-jobs.json jobs.json; retrieve 162257535271 18115447020 native-macos-15 9d87ab74c6d6fb8c4febaf2e603220464740e8b92d9343788a1f66225075dd1e )
+          ( BASE=$ARM_SOURCE; RUN=$ARM_RUN; retrieve 162257535271 18115447020 native-macos-15 9d87ab74c6d6fb8c4febaf2e603220464740e8b92d9343788a1f66225075dd1e arm-jobs.json )
           retrieve 162394391729 18133193380 native-macos-15-intel 015b6dccce2b704802214f85b89cceeccea3fa0ed2ace1bc7b26913b958e3394
           cd dist
           for prefix in SIGIL-0.1.0-dev.7-{windows-{x86_64,aarch64},linux-{x86_64,aarch64},macos-{x86_64,aarch64}}; do
