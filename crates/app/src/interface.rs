@@ -139,6 +139,10 @@ impl App {
                                     "Duplicate lines",
                                     "Delete lines",
                                     "Select regex",
+                                    "Split selections",
+                                    "Filter selections",
+                                    "Exclude selections",
+                                    "Expand syntax selection",
                                     "Pipe",
                                     "Bookmark",
                                     "Next bookmark",
@@ -489,7 +493,7 @@ impl App {
         let lang = (normal && i == self.current).then_some(&self.lang);
         let focus = i == self.current && self.modal.kind.is_empty() && !self.settings && !self.help;
         let options = self.cfg.for_file(t.path.as_deref());
-        t.view.draw(
+        let active = t.view.draw(
             ui,
             &mut t.buf,
             r,
@@ -498,7 +502,11 @@ impl App {
             &mut self.keys,
             normal,
             focus,
-        )
+        );
+        if focus && let Some(old) = self.keys.jump_from.take() {
+            t.record_jump(old);
+        }
+        active
     }
     fn dock(&mut self, ui: &mut Ui, root: &Path) {
         let tool = match self.bottom.as_str() {

@@ -164,3 +164,14 @@ Ubuntu 24.04 ARM64 Neoverse N2 | 90.93 ms | 159736, 159552, 159716, 159692, 1596
 On Debian, 40 saved characters gave 43.344 ms p50, 47.383 ms p95 and 47.992 ms p99 from key injection to changed pixels. A populated 3 GiB read-only search reached the final page, refused saving and peaked at 110,600 KiB (108.0 MiB). The 1.97 s confirmation time includes OCR and harness delays. Offline editing and forced recovery passed on this default path.
 
 Both hosted runs missed the empty-workspace target of under 150 MB. On Debian, default adapter selection and explicit Vulkan both rendered through llvmpipe Vulkan. Explicit selection used 15.3 MiB less median RSS. The default egui-wgpu instance enables primary and OpenGL backends. Avoiding the extra backend is worth testing on hardware, with fallback preserved for systems lacking Vulkan. The measurements cannot isolate driver versus host costs on Ubuntu. The desktop still uses automatic selection. No 120 Hz, battery or hardware GPU result is inferred.
+
+### dev.8 branch · Linux graphics startup
+
+On Debian 13 x86_64, Linux 6.18.64, AMD EPYC 9V45 VM, Xvfb 1400×900 and Mesa 25.0.7 llvmpipe Vulkan, compare optimized local binaries immediately before and after the Linux startup change. WGPU_BACKEND unset, VK_DRIVER_FILES pointed to the same software driver. Run scripts/desktop-bench.py --runs 5 --idle 5 and scripts/x11-launch.py --runs 5 for each. Each benchmark used an empty temporary profile. These were sequential runs on a shared machine with concurrent build and UI testing. Timing is indicative, particularly the before/after startup difference.
+
+Linux startup | Idle RSS, KiB | Median RSS | Idle CPU | Median first menu pixels
+---|---|---|---|---
+Combined adapter selection | 105792, 106108, 105600, 106120, 105528 | 103.3 MiB | 0% | 344.86 ms
+Vulkan first | 88840, 88540, 88620, 88516, 88748 | 86.5 MiB | 0–0.2% | 180.32 ms
+
+No sampled child processes. The new default also passed 20 edit/save/undo/resave cycles in 24.5 s. First and last five-sample median RSS measured 95,976 and 96,204 KiB. All samples had 10 descriptors and 29 threads. This short test cannot establish long-run leak freedom. The first menu measurement includes neither a physical display nor a guaranteed cold disk cache. Dedicated GPU memory, hardware frame rate and the revised Ubuntu figures remain unmeasured here.

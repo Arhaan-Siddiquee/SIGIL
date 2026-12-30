@@ -9,6 +9,9 @@ mod conflicts;
 mod diagnostics;
 mod interface;
 mod keys;
+#[cfg(target_os = "linux")]
+mod linux_gpu;
+mod local_search;
 mod panes;
 mod picker;
 mod storage;
@@ -321,7 +324,15 @@ impl eframe::App for App {
         self.layout(ctx);
         if !self.keys.command.is_empty() {
             let cmd = std::mem::take(&mut self.keys.command);
-            self.ask(&cmd)
+            if cmd == "Find previous" {
+                self.local_query("Find previous", &self.keys.search.clone());
+            } else if cmd == "Find next" {
+                self.local_query("Find", &self.keys.search.clone());
+            } else if matches!(cmd.as_str(), "Expand syntax selection" | "Back" | "Forward") {
+                self.command(&cmd, ctx);
+            } else {
+                self.ask(&cmd)
+            }
         }
         self.maintain(ctx);
         if self.quit {
@@ -335,7 +346,19 @@ impl eframe::App for App {
 fn main() {
     let mut args = vec![];
     let mut fresh = false;
-    for arg in std::env::args_os().skip(1) {
+    let cli = std::env::args_os().skip(1);
+    #[cfg(target_os = "linux")]
+    let mut cli = cli.peekable();
+    #[cfg(target_os = "linux")]
+    let renderer = linux_gpu::Startup::select(
+        cli.peek().map(|s| s.as_os_str()),
+        std::env::var_os("WGPU_BACKEND").as_deref(),
+    );
+    #[cfg(target_os = "linux")]
+    if renderer == linux_gpu::Startup::ForcedGl {
+        cli.next();
+    }
+    for arg in cli {
         if arg == "--version" {
             println!("{NAME} {VERSION}");
             return;
@@ -354,6 +377,8 @@ fn main() {
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
+    #[cfg(target_os = "linux")]
+    let options = renderer.options(options);
     if let Err(e) = eframe::run_native(
         NAME,
         options,
@@ -366,6 +391,8 @@ fn main() {
             Ok(Box::new(App::new(&cc.egui_ctx, args, fresh)))
         }),
     ) {
+        #[cfg(target_os = "linux")]
+        renderer.retry(&e);
         let error = format!(
             "{NAME} could not start its native renderer. Check the display connection and graphics driver. {e}"
         );

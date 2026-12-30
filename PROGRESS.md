@@ -166,3 +166,7 @@ The project is under development. Source for each acceptance item lives in [stat
 - Created sigil-dev8 from b076bea with both newer website changes. Keep production and dev.7 downloads intact until review and approval.
 - The AccessKit consumer read Unicode text, line breaks, selection direction and grapheme positions. Invalid actions after edits or tab changes were rejected. Debian x64 passed fmt, strict workspace Clippy, 110 default tests and release compilation. The 23 external tests are separate.
 - The local environment denies D-Bus socket creation. Run the installed AT-SPI document test on Ubuntu. Continue with modal editing and compatibility fixtures while the branch builds.
+
+- 845535c added the accessibility tree and installed Ubuntu checks. Branch run 52793696887 queued. The owner requires branch-only testing before merge approval.
+- Added counted objects, inclusive visual ranges, persistent block corners, indexed registers, regex split and exclusion, syntax expansion and cancellable document search and Ex substitution. The real X11 test exposed empty-clipboard suppression of Ctrl+V. Ctrl+Q now works without a clipboard.
+- Debian x64 passed fmt, strict Clippy, 119 default tests with 23 external cases separate, release build, standard X11 workflow, 11 modal workflow assertions on Vulkan and forced GL fallback, and 20 repeat save cycles. See BENCHMARKS.md. Next implement trusted grammar loading in a supervised helper and confirm native CI results.

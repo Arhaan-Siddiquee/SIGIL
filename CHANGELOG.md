@@ -3,6 +3,9 @@
 ## 0.1.0-dev.8 · Unreleased
 
 - Read the source editor and move its primary caret or selection with an accessibility client. Large documents expose a labelled excerpt around the caret.
+- Expand Vim motions, counted text objects, visual blocks, register history and macro replay. Add regex splitting, exclusion, reverse search, multi-cursor syntax expansion and undoable Ex substitutions.
+- Search immutable snapshots in a cancellable worker. Ignore stale results after edits or a tab change.
+- On Linux, initialize Vulkan first and retry graphics startup once with OpenGL when needed. Explicit WGPU_BACKEND preferences still take precedence over automatic selection.
 
 ## 0.1.0-dev.7 · Git conflict review
 

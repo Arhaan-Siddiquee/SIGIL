@@ -114,9 +114,17 @@ impl Tab {
             .map(|x| x.to_string_lossy().into_owned())
             .unwrap_or_else(|| format!("Untitled {}", self.id % 10000))
     }
-    pub fn jump(&mut self, at: usize) {
-        self.back.push(self.buf.primary().head);
+    pub fn record_jump(&mut self, from: usize) {
+        if self.back.last() != Some(&from) {
+            if self.back.len() >= 256 {
+                self.back.remove(0);
+            }
+            self.back.push(from);
+        }
         self.forward.clear();
+    }
+    pub fn jump(&mut self, at: usize) {
+        self.record_jump(self.buf.primary().head);
         self.buf.set_selections(vec![Selection::caret(at)]);
         self.focus()
     }

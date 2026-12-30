@@ -14,7 +14,17 @@ Vim | h j k l, w b e, 0 and $, gg and G, counts, i a I A, o O, v V, R, d c y p, 
 Select | x extends to a line, s selects by regex, K filters selections, % selects all, comma keeps the primary, ) rotates, d deletes, c changes and y copies
 Shared commands | Use the palette for number selections, upper and lower case and Pipe. Review command execution and trust first
 
-Mappings, leader substitution and operators have limited combinations. Complete visual block behavior, text objects, jump lists, register semantics, recursive mappings, Ex commands and Helix/Kakoune parity remain open. Shell output is external data. Review the result and undo before saving if necessary.
+### dev.8 branch commands
+
+- In Vim, use `2d3w` to delete six words. Use `diw`, `daW`, `ci(`, `yi[`, `vi{` or `di"` for words, whitespace-delimited words, paired delimiters and escaped quotes. A count selects enclosing pairs. Delimiter search is lexical, limited to 65,536 characters on each side. Quote objects stay on one line. A missing target at any cursor cancels the operator.
+- Use `f`, `F`, `t`, `T` followed by a character. Semicolon repeats and comma reverses. `gg`, `G` and numbered jumps feed Back and Forward. In Normal mode Ctrl+O returns and Ctrl+I goes forward. An explicit Open path binding wins. Use `n` and `N` after a literal search.
+- **Ctrl+Q** enters rectangular selection from Vim Normal, including with an empty clipboard. Ctrl+V also works when the backend delivers clipboard text. Use `hjkl` and then `d`, `y` or `c`. Visual line and character selections retain the original corner when reversing direction.
+- Prefix operations with `"a` for a named register, `"A` to append or `"_` to discard. Use `"0p` for the last yank and `"1p` through `"9p` for recent deletions. Record with `qa`, stop with `q`, then use `2@a` or `@@` to replay. Macro recording is limited to text and Escape events.
+- In Select mode, `S` splits on a regex and drops empty fields, `s` selects matches, `K` keeps matching selections and `J` excludes them. Use parentheses to rotate the primary selection, `v` to reverse direction and `"#p` to replace selections with their one-based index.
+- **Ctrl+Shift+E** expands every selection to its enclosing named syntax node in the current parse tree. In Select mode `E` does the same. Ctrl+U restores the previous selections.
+- In Vim or Select, type `:s/old/new/` for the current line or `:%s/old/new/gi` for the whole buffer. Use Rust regex syntax and `$1` for a capture. Escape a slash with `\/`. The closing slash is required. The g flag replaces every match on each line and i ignores case. One undo reverses the transaction. The 10,000-match and 8 MiB output limits reject the entire edit on overflow.
+
+Full Vim and Helix parity, recursive mappings, language-aware text objects, unrestricted macros and the rest of Ex remain open. Trust external shell commands before piping private text into them.
 
 ## Panes in dev.4
 

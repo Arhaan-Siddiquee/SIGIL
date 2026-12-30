@@ -57,6 +57,9 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Minimap", ""),
     ("Relative numbers", ""),
     ("Select regex", ""),
+    ("Split selections", ""),
+    ("Exclude selections", ""),
+    ("Expand syntax selection", "Ctrl+Shift+E"),
     ("Filter selections", ""),
     ("Number selections", ""),
     ("Uppercase", ""),
@@ -171,6 +174,12 @@ impl App {
     pub fn shortcuts(&mut self, ctx: &Context) {
         let mut found = None;
         for (name, default) in self.automation.commands() {
+            if name == "Open path"
+                && self.keys.mode == keys::Mode::Normal
+                && !self.cfg.keys.contains_key(name)
+            {
+                continue;
+            }
             let binding = self.cfg.keys.get(name).map_or(default, String::as_str);
             if let Some(sc) = shortcut(binding)
                 && ctx.input_mut(|i| {
@@ -264,8 +273,9 @@ impl App {
         }
         match cmd {
             "Commands" | "Quick open" | "Open path" | "Open folder" | "Find" | "Go to line"
-            | "Select regex" | "Filter selections" | "Pipe" | "Workspace trust" | "Save as"
-            | "Restore" | "Import settings" | "Export settings" => self.ask(cmd),
+            | "Select regex" | "Filter selections" | "Split selections" | "Exclude selections"
+            | "Pipe" | "Workspace trust" | "Save as" | "Restore" | "Import settings"
+            | "Export settings" => self.ask(cmd),
             "Edit settings TOML" => {
                 self.settings = false;
                 self.open(brand::home().join("settings.toml"), None, false, false)
@@ -413,6 +423,35 @@ impl App {
                                 b.set_selections(vec![Selection::caret(p)])
                             }
                         }
+                        "Expand syntax selection" if t.page.is_none() => {
+                            let out = b
+                                .selections
+                                .iter()
+                                .map(|s| {
+                                    self.lang
+                                        .expand(b.rope(), s.anchor, s.head)
+                                        .map(|(lo, hi)| {
+                                            if s.head < s.anchor {
+                                                Selection {
+                                                    anchor: hi,
+                                                    head: lo,
+                                                }
+                                            } else {
+                                                Selection {
+                                                    anchor: lo,
+                                                    head: hi,
+                                                }
+                                            }
+                                        })
+                                        .unwrap_or(*s)
+                                })
+                                .collect::<Vec<_>>();
+                            if out == b.selections {
+                                self.notice("No larger syntax node available for this revision.");
+                            } else {
+                                b.set_selections(out);
+                            }
+                        }
                         "Undo selection" => {
                             b.undo_selection();
                         }
@@ -537,6 +576,7 @@ impl App {
             "Overwrite" => self.save(None, true),
             "Edit large file" => self.page(0, None, true),
             "Ex" => match input.trim() {
+                q if q.starts_with("s/") || q.starts_with("%s/")=> self.local_query("Substitute", q),
                 "w" => self.save(None, false),
                 "q" => self.close_tab(self.current),
                 "u" | "undo" => {
@@ -550,11 +590,12 @@ impl App {
                     self.submit("Go to line", input, subject, ctx)
                 }
                 _ => self.notice(
-                    "Supported ex commands · w, q, u, line number, set number, set relativenumber",
+                    "Supported ex commands · w, q, u, line number, set number, set relativenumber, s/old/new/, %s/old/new/g",
                 ),
             },
             "Pipe" => self.pipe(input),
-            "Find" | "Go to line" | "Select regex" | "Filter selections" => {
+            "Find" | "Go to line" | "Select regex" | "Filter selections" | "Split selections"
+            | "Exclude selections" => {
                 if let Some(t) = self.tabs.get_mut(self.current) {
                     if kind == "Find"
                         && let Some(page) = &t.page
@@ -563,20 +604,14 @@ impl App {
                         self.page(offset, Some(input.to_owned()), false);
                         return;
                     }
-                    if kind == "Find" {
-                        self.keys.search = input.to_owned();
-                        if !keys::find(&mut t.buf, input) {
-                            self.notice("No match")
+                    if kind=="Go to line" {
+                        if let Ok(n)=input.trim().parse::<usize>(){
+                            t.record_jump(t.buf.primary().head);
+                            keys::go(&mut t.buf,n.saturating_sub(1),0)
                         }
-                    } else if kind == "Go to line" {
-                        if let Ok(n) = input.trim().parse::<usize>() {
-                            t.back.push(t.buf.primary().head);
-                            keys::go(&mut t.buf, n.saturating_sub(1), 0)
-                        }
-                    } else if let Err(e) =
-                        keys::select_regex(&mut t.buf, input, kind == "Filter selections")
-                    {
-                        self.notice(e)
+                    }else{
+                        if kind=="Find"{self.keys.search=input.to_owned();}
+                        self.local_query(kind,input);
                     }
                 }
             }

@@ -57,6 +57,57 @@ def expect(path, value, description):
     print("Passed", description, flush=True)
 
 
+def modal_checks(path):
+    prompt('ctrl+shift+p', 'Vim')
+    write("gg2jf(di(")
+    key('ctrl+s')
+    expect(path, "fn main() {\n    let f = 1;\n    call();\n}\n", "Vim inside parentheses")
+    key("ctrl+z","ctrl+s")
+    expect(path, original, "Vim text object undo")
+    write("gg")
+    key('colon')
+    time.sleep(.5)
+    write("%s/call/work/g")
+    key("Return")
+    time.sleep(.7)
+    key("ctrl+s")
+    expect(path,original.replace("call", "work"), "Ex document substitution")
+    key("ctrl+z","ctrl+s")
+    expect(path,original, "single substitution undo")
+    write("gg2jfc")
+    key("ctrl+shift+e")
+    prompt('ctrl+shift+p', 'Uppercase')
+    key('ctrl+s')
+    expect(path,original.replace("call","CALL"), "Tree-sitter selection and transform")
+    key("ctrl+z")
+    write("gg")
+    key("ctrl+q")
+    write("2jld")
+    key("ctrl+s")
+    expect(path,"".join(row[2:] if i<3 else row for i,row in enumerate(original.splitlines(True))),"Vim visual block delete")
+    key("ctrl+z","ctrl+s")
+    expect(path,original,"visual block undo")
+    key("ctrl+a", "ctrl+c")
+    write("gg")
+    key("ctrl+v")
+    write("jd")
+    key("ctrl+s")
+    expect(path, "n main() {\n   let f = 1;\n    call(α, β);\n}\n", "Vim paste shortcut enters block with a populated clipboard")
+    key("ctrl+z", "ctrl+s")
+    expect(path, original, "second visual block undo")
+    prompt("ctrl+shift+p","Select")
+    write("%S")
+    time.sleep(.5)
+    write(r"\s+")
+    key("Return")
+    time.sleep(.7)
+    prompt('ctrl+shift+p','Number selections')
+    key("ctrl+s")
+    expect(path,"1 2 3\n    4 5 6 7\n    8 9\n10\n","regex split and selection numbering")
+    key("ctrl+z","ctrl+s")
+    expect(path,original,"multi-selection undo")
+
+
 binary = sys.argv[1] if len(sys.argv) > 1 else 'target/release/sigil-editor'
 with TemporaryDirectory() as tmp:
     home = Path(tmp) / 'profile'
@@ -65,7 +116,11 @@ with TemporaryDirectory() as tmp:
     root.mkdir()
     sample = root / "alpha.txt"
     second = root / "two words.txt"
-    sample.write_text("oak oak")
+    original="fn main() {\n    let f = 1;\n    call(α, β);\n}\n"
+    modal="--modal" in sys.argv
+    if modal:
+        sample=root / "modal.rs"
+    sample.write_text(original if modal else "oak oak")
     second.write_text("world")
     app = sp.Popen([binary, str(root), str(sample)], env={**os.environ, 'SIGIL_HOME': str(home)})
     try:
@@ -74,6 +129,9 @@ with TemporaryDirectory() as tmp:
         x("windowfocus", win.decode().splitlines()[0])
         active(sample)
         time.sleep(1.1)
+        if modal:
+            modal_checks(sample)
+            sys.exit(0)
         key('ctrl+Home', 'ctrl+d', 'ctrl+d', 'x', 'ctrl+s')
         expect(sample, "x x", "replace two selections")
         key("ctrl+z", "ctrl+s")

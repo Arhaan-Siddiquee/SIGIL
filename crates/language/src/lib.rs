@@ -87,6 +87,22 @@ impl Language {
         self.services.update(ctx, root, trusted, &d);
         self.doc = Some(d);
     }
+    /// Only use the current parse tree. A stale cursor or a switched tab must
+    /// never apply offsets from a different rope.
+    pub fn expand(
+        &self,
+        text: &ropey::Rope,
+        anchor: usize,
+        cursor: usize,
+    ) -> Option<(usize, usize)> {
+        let mut doc = self.doc.clone()?;
+        if !doc.text.is_instance(text) || anchor.max(cursor) > text.len_chars() {
+            return None;
+        }
+        doc.anchor = anchor;
+        doc.cursor = cursor;
+        self.syntax.expansion(&doc)
+    }
     pub fn set_anchor(&mut self, anchor: usize) {
         if let Some(d) = &mut self.doc {
             d.anchor = anchor.min(d.text.len_chars());

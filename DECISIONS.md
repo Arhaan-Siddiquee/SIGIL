@@ -17,3 +17,7 @@ TypeScript 7.1.2 supports native stdio LSP with `tsc --lsp --stdio`. The separat
 ### Conflict resolution
 
 Preserve the user's working text outside each conflict. Apply deletions against the precise snapshot instead of reconstructing the file from index versions. This retains mixed line endings, surrounding edits and a single undo transaction. Do not implicitly save, stage or accept a conflict.
+
+### dev.8 Linux graphics startup
+
+Initialize Vulkan alone on Linux to avoid eagerly loading the OpenGL backend. A wgpu startup error before application creation re-executes the same Linux binary once with a GL-only first argument and the original CLI inputs. This avoids a second winit event loop and avoids passing a new environment override to user tasks. Use `--renderer=gl` as the first argument to force GL. An existing `WGPU_BACKEND` setting opts out of automatic retry. Other operating systems retain their previous wgpu setup. Device loss after startup is separate.
