@@ -23,3 +23,7 @@ The desktop application and the public site share branding and documentation onl
 Git's three-way view reads the index stages for a specific path. Opening the working file is a separate action. Marker analysis runs on a cancellable snapshot. Choosing a side deletes unwanted character ranges in one buffer transaction, including markers. A modified snapshot must be rescanned. Save and stage remain independent actions.
 
 Pack discovery merges bounded workspace module declarations with manifest scanning. Configuration can add a pack to an existing directory or mark it inactive. It does not spawn tools. Language launcher presets also populate only editable fields. A separate request from a trusted workspace starts the selected program.
+
+### Accessible text
+
+When AccessKit is active, each canvas publishes a multiline text input with a bounded excerpt around the primary caret. Runs store grapheme byte lengths and absolute rope scalar boundaries. Selection requests must target the last exposed runs in the same buffer revision. The editor releases its snapshot when accessibility turns off. Paged text is read-only. The text window is limited to 32,768 scalar values and 512 lines, plus a terminal caret position.

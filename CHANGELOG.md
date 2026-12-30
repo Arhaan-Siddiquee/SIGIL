@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.8 · Unreleased
+
+- Read the source editor and move its primary caret or selection with an accessibility client. Large documents expose a labelled excerpt around the caret.
+
 ## 0.1.0-dev.7 · Git conflict review
 
 - Choose ours, theirs, both or the diff3 base for individual conflict blocks. Review in the working buffer, undo a choice and save or stage separately.

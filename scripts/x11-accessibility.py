@@ -26,7 +26,7 @@ def descendants(parent, depth=0):
             yield from descendants(child, depth + 1)
 
 
-def find_button(name):
+def find_node(name, document=False):
     deadline = time.monotonic() + 20
     names = set()
     while time.monotonic() < deadline:
@@ -40,7 +40,9 @@ def find_button(name):
                 label = node.get_name()
                 if label:
                     names.add(label)
-                if label == name and node.get_n_actions() > 0:
+                if document and label == name and "Text" in node.get_interfaces():
+                    return node
+                if not document and label == name and node.get_n_actions() > 0:
                     print("Accessible control", label, node.get_role_name(), flush=True)
                     return node
         except GLib.Error as err:
@@ -50,7 +52,35 @@ def find_button(name):
     raise AssertionError(f"No actionable {name} control. Editor labels {sorted(names)}")
 
 
-if not os.environ.get('DISPLAY') or len(sys.argv) != 2:
+def wait_for(test, description):
+    end = time.monotonic() + 6
+    while time.monotonic() < end:
+        while GLib.MainContext.default().iteration(False):
+            pass
+        if test():
+            return
+        time.sleep(.1)
+    raise AssertionError(description)
+
+
+def check_document(sample):
+    node = find_node("Source editor · " + sample.name, document=True)
+    text = sample.read_text()
+    assert Atspi.Text.get_character_count(node) == len(text)
+    assert Atspi.Text.get_text(node, 0, len(text)) == text
+    assert Atspi.Text.set_caret_offset(node, 4)
+    wait_for(lambda: Atspi.Text.get_caret_offset(node) == 4, "AT-SPI caret did not move")
+    assert Atspi.Text.add_selection(node, 3, 5)
+    wait_for(lambda: Atspi.Text.get_n_selections(node) == 1, "No text selection")
+    selected = Atspi.Text.get_selection(node, 0)
+    assert (selected.start_offset, selected.end_offset) == (3, 5)
+    assert Atspi.Text.get_text(node, 3, 5) == "λ🌿"
+    assert Atspi.Text.remove_selection(node, 0)
+    wait_for(lambda: Atspi.Text.get_n_selections(node) == 0, "Selection did not collapse")
+    print("AT-SPI read the source, moved the caret and selected Unicode text", flush=True)
+
+
+if not os.environ.get('DISPLAY') or len(sys.argv) < 2 or sys.argv[2:] not in ([], ['--document']):
     raise SystemExit("Use xvfb-run /usr/bin/python3 scripts/x11-accessibility.py /path/to/sigil-editor")
 with TemporaryDirectory() as tmp:
     if not os.environ.get('SIGIL_PRIVATE_ACCESSIBILITY_BUS'):
@@ -67,12 +97,14 @@ with TemporaryDirectory() as tmp:
     Atspi.init()
     desktop = Atspi.get_desktop(0)
     sample = Path(tmp) / "accessible.rs"
-    sample.write_text("fn main() {}")
+    sample.write_text("// λ🌿\nfn main() {}\n")
     app = sp.Popen([sys.argv[1], sample], env=dict(os.environ, SIGIL_HOME=tmp))
     try:
-        button = find_button("Settings")
+        if '--document' in sys.argv:
+            check_document(sample)
+        button = find_node("Settings")
         assert button.do_action(0), "AT-SPI declined Settings"
-        find_button("Edit TOML")
+        find_node("Edit TOML")
         print("AT-SPI opened Preferences and found Edit TOML")
     finally:
         app.terminate()
