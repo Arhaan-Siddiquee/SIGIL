@@ -115,72 +115,17 @@ impl App {
                         ui.add_space(4.);
                         ui.label(RichText::new("S I G I L").size(13.).strong().color(c.text));
                         ui.add_space(8.);
-                        for (title, items) in [
-                            (
-                                "File",
-                                &[
-                                    "New",
-                                    "Open path",
-                                    "Open folder",
-                                    "Save",
-                                    "Save as",
-                                    "Close",
-                                    "New window",
-                                    "Restore",
-                                    "Workspace trust",
-                                ][..],
-                            ),
-                            (
-                                "Edit",
-                                &[
-                                    "Find",
-                                    "Search",
-                                    "Go to line",
-                                    "Duplicate lines",
-                                    "Delete lines",
-                                    "Select regex",
-                                    "Split selections",
-                                    "Filter selections",
-                                    "Exclude selections",
-                                    "Expand syntax selection",
-                                    "Pipe",
-                                    "Bookmark",
-                                    "Next bookmark",
-                                    "Undo selection",
-                                    "Resolve conflicts",
-                                ],
-                            ),
-                            (
-                                "View",
-                                &[
-                                    "Quick open",
-                                    "Toggle sidebar",
-                                    "Split",
-                                    "Split right",
-                                    "Split down",
-                                    "Next pane",
-                                    "Previous pane",
-                                    "Close pane",
-                                    "Focus mode",
-                                    "Wrap",
-                                    "Relative numbers",
-                                    "Minimap",
-                                    "Zen",
-                                    "Fullscreen",
-                                    "Settings",
-                                    "Help",
-                                ],
-                            ),
-                            ("Tools", TOOLS),
-                        ] {
-                            ui.menu_button(title, |ui| {
-                                for &name in items {
-                                    if ui.button(name).clicked() {
-                                        ui.close();
-                                        self.command(name, ctx)
+                        if !self.native_menu.has_bar() {
+                            for &(title, items) in native_menu::GROUPS {
+                                ui.menu_button(title, |ui| {
+                                    for &name in items {
+                                        if ui.button(name).clicked() {
+                                            ui.close();
+                                            self.command(name, ctx)
+                                        }
                                     }
-                                }
-                            });
+                                });
+                            }
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if quiet(ui, "Settings", "Preferences  ·  Ctrl+,") {

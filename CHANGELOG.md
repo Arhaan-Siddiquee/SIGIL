@@ -2,6 +2,7 @@
 
 ## 0.1.0-dev.8 · Unreleased
 
+- Connect native macOS and Windows menus and X11 AppMenu registrars to the editor command catalog.
 - Read the source editor and move its primary caret or selection with an accessibility client. Large documents expose a labelled excerpt around the caret.
 - Expand Vim motions, counted text objects, visual blocks, register history and macro replay. Add regex splitting, exclusion, reverse search, multi-cursor syntax expansion and undoable Ex substitutions.
 - Search immutable snapshots in a cancellable worker. Ignore stale results after edits or a tab change.

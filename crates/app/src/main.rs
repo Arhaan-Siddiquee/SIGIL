@@ -12,6 +12,7 @@ mod keys;
 #[cfg(target_os = "linux")]
 mod linux_gpu;
 mod local_search;
+mod native_menu;
 mod panes;
 mod picker;
 mod storage;
@@ -49,6 +50,7 @@ struct Prompt {
     subject: PathBuf,
 }
 struct App {
+    native_menu: native_menu::NativeMenu,
     cfg: Settings,
     keys: keys::Keys,
     renderer: Option<canvas::Renderer>,
@@ -98,6 +100,7 @@ struct App {
 impl App {
     fn new(ctx: &Context, args: Vec<PathBuf>, fresh: bool) -> Self {
         let mut app = Self {
+            native_menu: Default::default(),
             cfg: Default::default(),
             keys: Default::default(),
             renderer: None,
@@ -319,6 +322,7 @@ impl eframe::App for App {
             }
         }
         self.loaded_focus = focused;
+        self.dispatch_menu(ctx);
         if self.modal.kind.is_empty() && !self.settings && !self.help {
             self.shortcuts(ctx)
         }
@@ -342,6 +346,7 @@ impl eframe::App for App {
         }
     }
     fn on_exit(&mut self) {
+        self.native_menu = Default::default();
         self.cancel.store(true, Ordering::Release)
     }
 }
@@ -397,7 +402,9 @@ fn main() {
             {
                 eprintln!("{:?}", state.adapter.get_info())
             }
-            Ok(Box::new(App::new(&cc.egui_ctx, args, fresh)))
+            let mut app = App::new(&cc.egui_ctx, args, fresh);
+            app.install_menu(cc);
+            Ok(Box::new(app))
         }),
     ) {
         #[cfg(target_os = "linux")]

@@ -123,6 +123,7 @@ jobs:
           xvfb-run -a /usr/bin/python3 scripts/x11-history.py /usr/bin/sigil-editor
           xvfb-run -a bash scripts/ui-smoke.sh /usr/bin/sigil-editor
           xvfb-run -a -s '-screen 0 1400x900x24' /usr/bin/python3 scripts/x11-panes.py /usr/bin/sigil-editor
+          dbus-run-session -- xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-appmenu.py /usr/bin/sigil-editor
           # The EXIT trap removes SIGIL, so all installed probes belong in this step.
           for test in rectangle diagnostics extension browser conflicts terminal grammars profile; do
             xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 "scripts/x11-$test.py" /usr/bin/sigil-editor
@@ -169,6 +170,7 @@ jobs:
             }
             if ($editor.MainWindowHandle -eq 0 -or !$editor.Responding) { throw 'No responsive SIGIL window' }
             if (!$active -or !$active.EndsWith('sigil example.rs')) { throw 'Installed app did not open source file' }
+            & ./packaging/check-windows-menu.ps1 -Window $editor.MainWindowHandle -Sample $sample
             Write-Output "Installed application opened window $($editor.MainWindowTitle)"
           } finally {
             if (!$editor.HasExited) {
