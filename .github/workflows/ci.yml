@@ -98,7 +98,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends desktop-file-utils libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2 mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool rpm python3-xlib at-spi2-core dbus-daemon gir1.2-atspi-2.0 python3-gi libglib2.0-bin
+          sudo apt-get install -y --no-install-recommends desktop-file-utils libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2 libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool rpm zsh fish python3-xlib at-spi2-core dbus-daemon gir1.2-atspi-2.0 python3-gi libglib2.0-bin
       - name: Windows packaging tools
         if: runner.os == 'Windows'
         shell: pwsh
@@ -109,6 +109,9 @@ jobs:
           }
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+      - name: Check shell profiles with real Unix pseudoterminals
+        if: runner.os == 'Linux'
+        run: cargo test --locked -p editor-workbench terminal::protocol_tests::shell_profiles_use_a_real_tty -- --ignored --exact
       - run: cargo build --locked --release --package sigil-editor
       - name: Build native artifacts, Rust SBOM, notices and checksums
         run: python packaging/release.py --built
@@ -123,7 +126,7 @@ jobs:
           xvfb-run -a bash scripts/ui-smoke.sh /usr/bin/sigil-editor
           xvfb-run -a -s '-screen 0 1400x900x24' /usr/bin/python3 scripts/x11-panes.py /usr/bin/sigil-editor
           # The EXIT trap removes SIGIL, so all installed probes belong in this step.
-          for test in rectangle diagnostics extension browser conflicts; do
+          for test in rectangle diagnostics extension browser conflicts terminal; do
             xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 "scripts/x11-$test.py" /usr/bin/sigil-editor
           done
           xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-accessibility.py /usr/bin/sigil-editor --document

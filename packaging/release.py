@@ -224,7 +224,7 @@ cp -a "{debroot}/usr" "%{{buildroot}}/"
 """)
         run("rpmbuild", "--define", f"_topdir {rpm}", "-bb", spec)
         built, = list((rpm / "RPMS").rglob("*.rpm"))
-        run("rpm", "--checksig", "--nosignature", built)
+        run(shutil.which("rpmkeys") or "rpm", "--checksig", "--nosignature", built)
         if f"/usr/bin/{APP}" not in output("rpm", "-qlp", built).splitlines():
             raise SystemExit("RPM does not contain the native editor")
         shutil.copy2(built, out / f"{STEM}.rpm")

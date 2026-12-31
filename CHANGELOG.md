@@ -6,6 +6,8 @@
 - Expand Vim motions, counted text objects, visual blocks, register history and macro replay. Add regex splitting, exclusion, reverse search, multi-cursor syntax expansion and undoable Ex substitutions.
 - Search immutable snapshots in a cancellable worker. Ignore stale results after edits or a tab change.
 - On Linux, initialize Vulkan first and retry graphics startup once with OpenGL when needed. Explicit WGPU_BACKEND preferences still take precedence over automatic selection.
+- Pass terminal chords to the foreground PTY, keep Commands and the terminal toggle accessible, and send modified cursor, function and mouse events.
+- Update zvariant to 5.15.2 for RUSTSEC-2026-0741.
 
 ## 0.1.0-dev.7 · Git conflict review
 

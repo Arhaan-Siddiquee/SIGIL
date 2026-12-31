@@ -173,7 +173,15 @@ impl App {
     }
     pub fn shortcuts(&mut self, ctx: &Context) {
         let mut found = None;
+        let terminal = self.bottom == "Terminal"
+            && !self.focus_only
+            && !self.zen
+            && self.tools.terminal_focused(ctx);
         for (name, default) in self.automation.commands() {
+            // Pass Ctrl+D, Ctrl+W and function keys to the foreground PTY.
+            if terminal && !matches!(name, "Terminal" | "Commands" | "Close panel") {
+                continue;
+            }
             if name == "Open path"
                 && self.keys.mode == keys::Mode::Normal
                 && !self.cfg.keys.contains_key(name)

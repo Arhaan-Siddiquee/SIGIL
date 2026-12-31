@@ -43,3 +43,7 @@ Ctrl+Alt+Z | Toggle Zen mode
 F11 | Toggle fullscreen
 
 The view temporarily falls back to the active pane when the window is too small. Up to 16 file-backed tabs reopen at startup. The active file, visible panes and pins have priority. Unsaved content stays in the separate recovery workflow. An explicit startup file or `--new-window` skips session restoration. A document can appear in only one pane at a time.
+
+### Terminal focus in dev.8
+
+While the terminal grid has focus, Ctrl+W, Ctrl+D, Ctrl+P, function keys and modified arrows are delivered to its foreground program. Ctrl+Shift+P and the terminal toggle still reach SIGIL. Shift-drag selects text instead of sending a mouse report. Multiline paste continues to require confirmation. Click the document to restore the editor shortcuts.
