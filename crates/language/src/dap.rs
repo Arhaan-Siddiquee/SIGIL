@@ -148,6 +148,7 @@ impl Worker {
             }
             "scopes" => {
                 let frame = args["frameId"].as_i64().ok_or("Missing frame")?;
+                self.retire_inspection(false);
                 self.view.frame = Some(frame);
                 self.request("scopes", args)?;
                 for expr in self.view.watches.keys().cloned().collect::<Vec<_>>() {
@@ -158,18 +159,38 @@ impl Worker {
                 }
                 Ok(())
             }
+            "continue" | "next" | "stepIn" | "stepOut" | "restart" | "terminate" => {
+                self.request(name, args)?;
+                self.retire_inspection(true);
+                Ok(())
+            }
             "stackTrace" => {
+                self.retire_inspection(true);
                 self.view.thread = args["threadId"].as_i64();
                 self.request("stackTrace", args)
             }
             _ => self.request(name, args),
         }
     }
-    fn clear_frames(&mut self) {
-        self.view.stack = Arc::default();
+    // Frame and variable references expire on resume. Retire request IDs
+    // immediately so late successes and failures cannot affect another stop.
+    fn retire_inspection(&mut self, stack: bool) {
+        self.pending.retain(|_, p| {
+            !matches!(p.method, "scopes" | "variables" | "evaluate")
+                && !(stack && matches!(p.method, "stackTrace" | "threads"))
+        });
+        if stack {
+            self.view.stack = Arc::default();
+        }
+        for value in Arc::make_mut(&mut self.view.watches).values_mut() {
+            *value = "Pending".into();
+        }
         self.view.scopes = Arc::default();
         self.view.frame = None;
         self.view.results = Arc::default();
+    }
+    fn clear_frames(&mut self) {
+        self.retire_inspection(true);
         self.view.paused = false;
     }
     pub fn debug_event(&mut self, event: &str, data: &Value) -> Result<()> {
@@ -203,11 +224,23 @@ impl Worker {
             "thread" if self.view.thread.is_none() && data["reason"] == "started" => {
                 self.view.thread = data["threadId"].as_i64();
             }
+            "debugpyWaitingForServer" => {
+                if let (Some(host), Some(port)) = (data["host"].as_str(), data["port"].as_u64())
+                    && let Ok(host) = host.parse::<std::net::IpAddr>()
+                    && let Ok(port) = u16::try_from(port)
+                    && port != 0
+                {
+                    let addr = std::net::SocketAddr::new(host, port);
+                    self.view.log(&format!("Waiting for debugpy at {addr}"));
+                }
+            }
             "output" => self.view.log(data["output"].as_str().unwrap_or_default()),
             "process" => self.view.log(&format!("Process {}", name(data))),
             "exited" | "terminated" => {
                 self.clear_frames();
                 self.view.started = false;
+                self.view.thread = None;
+                self.view.threads = Arc::default();
                 self.dap.initialized = false;
                 self.view.status = if event == "exited" {
                     format!("Exit {}", data["exitCode"])

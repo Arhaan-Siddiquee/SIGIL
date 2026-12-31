@@ -34,7 +34,7 @@ default = ["agents"]
 agents = ["dep:editor-agent"]
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-zbus = { version = "5.19", default-features = false, features = ["async-io"] }
+zbus = { version = "5.19.2", default-features = false, features = ["async-io"] }
 
 [dev-dependencies]
 accesskit_consumer = "0.31"

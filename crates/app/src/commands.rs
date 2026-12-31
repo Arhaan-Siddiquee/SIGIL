@@ -85,6 +85,8 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Services", ""),
     ("Automation", ""),
     ("Run profile script", ""),
+    ("Toggle profile automation", ""),
+    ("Reload profile automation", ""),
     ("Resolve conflicts", ""),
     ("Close panel", ""),
     ("Pin tab", ""),
@@ -264,6 +266,10 @@ impl App {
         }
     }
     pub fn command(&mut self, cmd: &str, ctx: &Context) {
+        if let Some(name) = cmd.strip_prefix("Lua / ") {
+            self.profile_command(name);
+            return;
+        }
         if let Some(name) = cmd.strip_prefix("Extension / ") {
             self.run_installed(name);
             return;
@@ -290,6 +296,8 @@ impl App {
             }
             "Reload settings" => self.reload_config(),
             "Run profile script" => self.run_profile_script(),
+            "Toggle profile automation" => self.toggle_profile(),
+            "Reload profile automation" => self.reload_profile(),
             "Resolve conflicts" => self.review_conflicts(),
             "New" => self.add(Buffer::new(""), None, None, false),
             "New window" => {
@@ -555,6 +563,7 @@ impl App {
                 self.trusted = !self.trusted;
                 self.lang = Default::default();
                 if !self.trusted {
+                    self.disable_profile();
                     #[cfg(feature = "agents")]
                     self.agents.suspend();
                     self.notebook.cancel();

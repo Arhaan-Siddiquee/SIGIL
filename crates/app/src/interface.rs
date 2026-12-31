@@ -1192,6 +1192,9 @@ impl App {
                 });
                 ui.separator();
                 let cfg = &mut self.cfg;
+                if let Some(theme)=&cfg.profile_theme {
+                    ui.weak(format!("config.lua sets {theme} for this session. Set your default below."));
+                }
                 ui.horizontal(|ui| {
                     for name in ["Graphite", "Paper", "Contrast"] {
                         if ui

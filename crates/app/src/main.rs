@@ -162,7 +162,8 @@ impl App {
         self.toast = s.into();
         self.until = Instant::now() + Duration::from_secs(6)
     }
-    fn apply(&mut self, s: Settings) {
+    fn apply(&mut self, mut s: Settings) {
+        s.profile_theme = self.cfg.profile_theme.take();
         self.keys.reset(&s.mode);
         self.diagnostics.days = s.log_days;
         if s.keys.keys().any(|k| k.starts_with("Extension / ")) {
@@ -291,6 +292,7 @@ impl eframe::App for App {
         let focused = ctx.input(|i| i.focused);
         if focused && !self.loaded_focus && self.ready {
             self.reload_config();
+            self.profile_event("focus", None);
             if let Some(t) = self.tabs.get(self.current)
                 && t.path.is_some()
                 && t.page.is_none()
@@ -344,6 +346,13 @@ impl eframe::App for App {
     }
 }
 fn main() {
+    if let Some(result) = editor_language::installed::cli(std::env::args_os().skip(1)) {
+        if let Err(message) = result {
+            eprintln!("Grammar error: {message}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let mut args = vec![];
     let mut fresh = false;
     let cli = std::env::args_os().skip(1);

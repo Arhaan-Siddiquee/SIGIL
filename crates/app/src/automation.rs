@@ -9,6 +9,7 @@ use std::{
     thread,
 };
 use wasmi::{Config, Engine, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
+mod profile;
 mod registry;
 
 const CAP: usize = 2 * 1024 * 1024;
@@ -141,6 +142,7 @@ struct Extension {
 }
 #[derive(Default)]
 pub struct Automation {
+    profile: profile::Profile,
     path: String,
     enabled: bool,
     manifest: Option<Extension>,
@@ -222,7 +224,7 @@ fn wasm_transform(
 }
 fn profile_script(path: &Path) -> Result<String, String> {
     if !path.symlink_metadata().map_err(text)?.is_file() {
-        return Err("Expected a regular transform.lua in the profile.".into());
+        return Err("Expected a regular Lua file in the profile.".into());
     }
     String::from_utf8(read(fs::File::open(path).map_err(text)?)?).map_err(text)
 }
@@ -230,6 +232,7 @@ enum Transform {
     Pipe(String),
     Script(String),
     Profile,
+    Command(String, String),
     Wasm(Vec<u8>),
     Installed(registry::Entry),
 }
@@ -247,7 +250,10 @@ impl App {
         if !self.trusted
             && matches!(
                 mode,
-                Transform::Pipe(_) | Transform::Script(_) | Transform::Profile
+                Transform::Pipe(_)
+                    | Transform::Script(_)
+                    | Transform::Profile
+                    | Transform::Command(..)
             )
         {
             self.notice("Trust the workspace before running local commands.");
@@ -292,6 +298,9 @@ impl App {
                 Transform::Script(code) => lua_transform(&code, &input, cancel.clone()),
                 Transform::Profile => profile_script(&brand::home().join("transform.lua"))
                     .and_then(|code| lua_transform(&code, &input, cancel.clone())),
+                Transform::Command(name, hash) => {
+                    profile::run(&name, &hash, &input, cancel.clone())
+                }
                 Transform::Wasm(bytes) => wasm_transform(&bytes, &input, &cancel),
                 Transform::Installed(entry) => {
                     registry::apply(&brand::home(), &entry, &input, &cancel)
@@ -344,6 +353,15 @@ impl App {
             }
             change=a.installed.show(ui,a.manifest.as_ref(),&a.module);
             if !a.log.is_empty() {ui.monospace(&a.log);}
+            ui.separator();
+            ui.strong("Profile automation · config.lua");
+            ui.weak("Enable your own commands and hooks for this trusted session. Reload on focus, file open and save.");
+            ui.horizontal_wrapped(|ui| {
+                let label=if a.profile.active {"Disable automation"} else {"Enable automation"};
+                if ui.add_enabled(self.trusted,egui::Button::new(label)).clicked(){op=Some(7)}
+                if ui.add_enabled(a.profile.active,egui::Button::new("Reload automation")).clicked(){op=Some(8)}
+                if a.profile.pending.is_some() {ui.label("Reading config.lua…");}
+            });
             ui.separator();
             ui.strong("Trusted Lua");
             ui.weak("Code runs locally with your permissions. Define function transform(text, index) and return a string. Every run reloads this source.");
@@ -410,6 +428,8 @@ impl App {
             }
             Some(5) => self.transform(Transform::Script(self.automation.script.clone())),
             Some(6) => self.run_profile_script(),
+            Some(7) => self.toggle_profile(),
+            Some(8) => self.reload_profile(),
             _ => (),
         }
     }

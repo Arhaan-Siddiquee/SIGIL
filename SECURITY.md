@@ -14,6 +14,7 @@ Git, shell, tasks, notebooks and Lua | Remotes, credential helpers, hooks, user 
 Language servers, build servers and debug adapters | Project configuration and tool-specific telemetry, dependency downloads or debugger traffic
 Web previews and SDKs | Dev servers, subresources, platform updates and package downloads
 Mac bridge | User-selected SSH host, incremental file sync and artifacts. Provision host keys and review excludes before sending
+Native grammars | Trusted local libraries can access the network and files with the user's permissions. SIGIL loads them in separate processes during explicit installation, checks and trusted document highlighting
 Local WebAssembly transforms | No imports, no filesystem, network or process API
 Bundled services | Explicit HTTP(S) destinations, PostgreSQL and project test commands after review
 Agents | Selected endpoint or program after context preview and approval. External programs can access files and network independently. Secret filters are incomplete
@@ -27,11 +28,11 @@ The Linux offline smoke test observes dynamically linked connect, sendto and sen
 
 ## Linux accessibility dependency
 
-The Linux packages for dev.1 and dev.2 use upstream zbus 5.19.0. A local D-Bus peer can interrupt message processing in affected versions. Consult [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). The dev.3 source contains a [compatibility backport](vendor/README.md) and tests. Windows and Apple Silicon dev.2 software inventories do not contain zbus. Use only published packages from the [release page](https://github.com/Arhaan-Siddiquee/SIGIL/releases).
+Linux prereleases through dev.7 include older zbus code. The dev.3 compatibility change covered [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html). The dev.8 branch moves to upstream 5.19.2 for [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740.html) and zvariant 5.15.2 for [RUSTSEC-2026-0741](https://rustsec.org/advisories/RUSTSEC-2026-0741.html). Existing published packages do not gain these fixes automatically.
 
 ## Local extension grants
 
-Dev.6 stores local extension copies and grants in the profile. Install and update start disabled. The user enables selection access separately. An enabled transform runs on request. The host checks its manifest and BLAKE3 digest before passing selections to the isolated guest and again before returning a result. Grant changes in another window require a refresh to update the list. A writable profile is a trust boundary. Keep it outside untrusted repositories. The Lua profile script is trusted local code and runs only on explicit invocation in a trusted workspace.
+Dev.6 stores local extension copies and grants in the profile. Install and update start disabled. The user enables selection access separately. An enabled transform runs on request. The host checks its manifest and BLAKE3 digest before passing selections to the isolated guest and again before returning a result. Grant changes in another window require a refresh to update the list. A writable profile is a trust boundary. Keep it outside untrusted repositories. The transform.lua command runs explicitly. In dev.8, a separate config.lua can subscribe to profile events only after workspace trust and explicit session activation. Keep both files under your control.
 
 ## Local event journal
 

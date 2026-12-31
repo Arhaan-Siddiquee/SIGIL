@@ -12,7 +12,7 @@ use tree_sitter::{
     InputEdit, Language, Parser, Point, Query, QueryCursor, StreamingIterator, Tree,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub enum Kind {
     Keyword,
     Comment,
@@ -126,19 +126,22 @@ fn point(src: &str, b: usize) -> Point {
     )
 }
 
-struct Grammar {
+pub(crate) struct Grammar {
     parser: Parser,
     query: Query,
 }
 impl Grammar {
     fn new(id: &str) -> Result<Self, String> {
         let (lang, query) = grammar(id).ok_or("No grammar configured")?;
+        Self::from_language(lang, &query, id)
+    }
+    pub(crate) fn from_language(lang: Language, query: &str, id: &str) -> Result<Self, String> {
         let mut parser = Parser::new();
         parser.set_language(&lang).map_err(|e| e.to_string())?;
-        let query = Query::new(&lang, &query).map_err(|e| format!("{id} grammar: {e}"))?;
+        let query = Query::new(&lang, query).map_err(|e| format!("{id} grammar: {e}"))?;
         Ok(Self { parser, query })
     }
-    fn parse(
+    pub(crate) fn parse(
         &mut self,
         src: &str,
         previous: Option<&Tree>,
@@ -152,7 +155,7 @@ impl Grammar {
         )
     }
 
-    fn captures(
+    pub(crate) fn captures(
         &self,
         src: &str,
         tree: &Tree,
@@ -316,56 +319,72 @@ impl Highlighter {
             }
         }
         drop(cur);
-        // Prefer specific classifications over generic identifiers and keep spans disjoint.
-        raw.sort_by_key(|&(a, b, k)| (a, k == Kind::Variable, b));
-        let mut end = 0;
-        let mut budget = 120_000;
-        for (a, b, kind) in raw {
-            if a < end || b > src.len() {
-                continue;
-            }
-            if stop() {
-                return Err("Syntax budget exceeded".into());
-            }
-            end = b;
-            let start_char = doc.text.byte_to_char(a);
-            let end_char = doc.text.byte_to_char(b);
-            for row in doc.text.byte_to_line(a)..=doc.text.byte_to_line(b) {
-                if budget == 0 {
-                    break;
-                }
-                let offset = doc.text.line_to_char(row);
-                let start = start_char.saturating_sub(offset);
-                let mut last = doc.text.line_to_char(row + 1);
-                if row + 1 < doc.text.len_lines() {
-                    last -= 1;
-                }
-                let last = last.min(end_char).saturating_sub(offset);
-                if start < last {
-                    output.lines.entry(row).or_default().push(Span {
-                        start,
-                        end: last,
-                        kind,
-                    });
-                    budget -= 1;
-                }
-            }
-        }
+        output.lines = render_spans(doc, &src, raw, &stop)?;
         self.previous = Some((doc.path.clone(), src, tree.clone()));
         output.tree = Some(tree);
         Ok(output)
     }
 }
 
+pub(crate) fn render_spans(
+    doc: &Doc,
+    src: &str,
+    mut raw: Vec<(usize, usize, Kind)>,
+    stop: &dyn Fn() -> bool,
+) -> Result<Lines, String> {
+    let mut lines = Lines::default();
+    // Prefer specific classifications over generic identifiers and keep spans disjoint.
+    raw.sort_by_key(|&(a, b, k)| (a, k == Kind::Variable, b));
+    let mut end = 0;
+    let mut budget = 120_000;
+    for (a, b, kind) in raw {
+        if a < end
+            || a >= b
+            || b > src.len()
+            || !src.is_char_boundary(a)
+            || !src.is_char_boundary(b)
+        {
+            continue;
+        }
+        if stop() {
+            return Err("Syntax budget exceeded".into());
+        }
+        end = b;
+        let start_char = doc.text.byte_to_char(a);
+        let end_char = doc.text.byte_to_char(b);
+        for row in doc.text.byte_to_line(a)..=doc.text.byte_to_line(b) {
+            if budget == 0 {
+                break;
+            }
+            let offset = doc.text.line_to_char(row);
+            let start = start_char.saturating_sub(offset);
+            let mut last = doc.text.line_to_char(row + 1);
+            if row + 1 < doc.text.len_lines() {
+                last -= 1;
+            }
+            let last = last.min(end_char).saturating_sub(offset);
+            if start < last {
+                lines.entry(row).or_default().push(Span {
+                    start,
+                    end: last,
+                    kind,
+                });
+                budget -= 1;
+            }
+        }
+    }
+    Ok(lines)
+}
+
 pub(crate) struct Background {
-    input: crossbeam_channel::Sender<Doc>,
-    pending: crossbeam_channel::Receiver<Doc>,
+    input: crossbeam_channel::Sender<(Doc, bool, u64)>,
+    pending: crossbeam_channel::Receiver<(Doc, bool, u64)>,
     results: crossbeam_channel::Receiver<(Doc, Arc<Syntax>)>,
     generation: Arc<std::sync::atomic::AtomicU64>,
 }
 impl Background {
     pub fn new(ctx: egui::Context) -> Self {
-        let (tx, rx) = crossbeam_channel::bounded::<Doc>(1);
+        let (tx, rx) = crossbeam_channel::bounded::<(Doc, bool, u64)>(1);
         let (done, results) = crossbeam_channel::bounded(1);
         let pending = rx.clone();
         let stale = results.clone();
@@ -373,10 +392,16 @@ impl Background {
         let key = generation.clone();
         std::thread::spawn(move || {
             let mut h = Highlighter::default();
-            while let Ok(doc) = rx.recv() {
-                let started = key.load(std::sync::atomic::Ordering::Acquire);
+            while let Ok((doc, trusted, started)) = rx.recv() {
                 let cancelled = || started != key.load(std::sync::atomic::Ordering::Acquire);
+                if cancelled() {
+                    continue;
+                }
                 let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    if trusted && let Some(result) = crate::installed::highlight(&doc, &cancelled)?
+                    {
+                        return Ok(result);
+                    }
                     h.run(&doc, &cancelled)
                 }));
                 if cancelled() {
@@ -410,11 +435,15 @@ impl Background {
             generation,
         }
     }
-    pub fn send(&self, doc: Doc) {
-        self.generation
-            .fetch_add(1, std::sync::atomic::Ordering::Release);
+    pub fn send(&self, doc: Doc, trusted: bool) {
+        // Stamp work before enqueue. Revoking trust drops this worker and
+        // invalidates its queued document even if the receiver starts late.
+        let started = self
+            .generation
+            .fetch_add(1, std::sync::atomic::Ordering::Release)
+            .wrapping_add(1);
         let _ = self.pending.try_recv();
-        let _ = self.input.try_send(doc);
+        let _ = self.input.try_send((doc, trusted, started));
     }
     pub fn take(&self, current: &Doc) -> Option<Arc<Syntax>> {
         let (old, value) = self.results.try_recv().ok()?;

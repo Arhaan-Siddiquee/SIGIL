@@ -363,6 +363,7 @@ impl App {
         self.recent.insert(0, p);
         self.recent.truncate(20);
         self.trusted = false;
+        self.disable_profile();
         #[cfg(feature = "agents")]
         self.agents.suspend();
         self.notebook.cancel();
@@ -405,6 +406,9 @@ impl App {
         });
         self.focus();
         self.session();
+        if let Some(p) = self.tabs[self.current].path.clone() {
+            self.profile_event("open", Some(p));
+        }
     }
     pub fn remove(&mut self, i: usize) {
         let old = self.tabs.remove(i);
@@ -588,6 +592,11 @@ impl App {
                         }
                         if p == home().join("settings.toml") {
                             app.reload_config();
+                        }
+                        if p == home().join("config.lua") {
+                            app.profile_event("reload", None);
+                        } else {
+                            app.profile_event("save", Some(p.clone()));
                         }
                         app.session();
                     }

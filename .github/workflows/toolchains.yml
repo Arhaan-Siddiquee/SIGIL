@@ -3,7 +3,7 @@ name: Installed toolchains
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'sigil-dev*']
     paths:
       - '.github/workflows/toolchains.yml'
       - 'crates/workbench/src/packs/**'
@@ -34,6 +34,12 @@ jobs:
           rustup default stable
           command -v lldb-dap
           cargo test --locked -p editor-language --lib live::native_lldb -- --exact --ignored --nocapture
+      - name: Exercise Python attach, launch, logpoints, exception stops, stepping and source maps
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sigil-python"
+          source "$RUNNER_TEMP/sigil-python/bin/activate"
+          python3 -m pip install --only-binary=:all: debugpy==1.8.23
+          cargo test --locked -p editor-language --lib live::python_debug -- --ignored --test-threads=1
       - name: Check real TypeScript references, grouped rename and compiler output
         run: |
           npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/ts" typescript@5.9.3 typescript-language-server@6.1.0

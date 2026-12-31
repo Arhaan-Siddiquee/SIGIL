@@ -7,7 +7,10 @@
 - Search immutable snapshots in a cancellable worker. Ignore stale results after edits or a tab change.
 - On Linux, initialize Vulkan first and retry graphics startup once with OpenGL when needed. Explicit WGPU_BACKEND preferences still take precedence over automatic selection.
 - Pass terminal chords to the foreground PTY, keep Commands and the terminal toggle accessible, and send modified cursor, function and mouse events.
-- Update zvariant to 5.15.2 for RUSTSEC-2026-0741.
+- Use upstream zbus 5.19.2 and zvariant 5.15.2 to address RUSTSEC-2026-0740 and RUSTSEC-2026-0741.
+- Install and validate trusted local Tree-sitter highlight grammars in a separate process.
+- Prevent late debugger lookups from replacing the active stack or showing stale errors after resume.
+- Enable Lua profile commands, selection workflows, keyboard shortcuts, event hooks and temporary theme overrides for a trusted session. See [extension setup](docs/EXTENSIONS.md).
 
 ## 0.1.0-dev.7 · Git conflict review
 

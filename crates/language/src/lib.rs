@@ -2,6 +2,7 @@
 mod bsp;
 mod dap;
 mod document;
+pub mod installed;
 mod lsp;
 mod panel;
 mod profiles;
@@ -50,6 +51,7 @@ pub enum Action {
 pub struct Language {
     doc: Option<Doc>,
     parser: Option<syntax::Background>,
+    grammar_trust: bool,
     syntax: Arc<syntax::Syntax>,
     action: Option<Action>,
     services: panel::Services,
@@ -74,12 +76,13 @@ impl Language {
             cursor,
             anchor: cursor,
         };
-        if !self.doc.as_ref().is_some_and(|old| old.current(&d)) {
+        if self.grammar_trust != trusted || !self.doc.as_ref().is_some_and(|old| old.current(&d)) {
+            self.grammar_trust = trusted;
             self.syntax = Arc::default();
             let parser = self
                 .parser
                 .get_or_insert_with(|| syntax::Background::new(ctx.clone()));
-            parser.send(d.clone());
+            parser.send(d.clone(), trusted);
         }
         if let Some(s) = self.parser.as_ref().and_then(|p| p.take(&d)) {
             self.syntax = s;
