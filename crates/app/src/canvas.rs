@@ -1,4 +1,5 @@
 //! Only visible rows are shaped. Texture keys include syntax, DPI and theme.
+mod fields;
 use crate::{
     config::{Colors, Settings, hex},
     keys::{self, Keys, Mode},
@@ -179,6 +180,7 @@ impl Renderer {
 }
 #[derive(Default)]
 pub struct View {
+    fields: Option<fields::Fields>,
     access: crate::accessible::Access,
     pub top: usize,
     pub horizontal: usize,
@@ -216,6 +218,9 @@ impl View {
         let selected = before_access != b.primary();
         self.follow |= selected;
         let mut geometry = Vec::new();
+        if selected || response.clicked() || response.drag_started() {
+            self.fields = None;
+        }
         let active = selected || response.clicked() || response.drag_started();
         if active || (self.focus && interact) {
             response.request_focus();
@@ -255,7 +260,11 @@ impl View {
                             }
                     )
                 {
+                    if editable && self.field_key(b, &e) {
+                        continue;
+                    }
                     keys.input(b, e, cfg, &ctx);
+                    self.after_input(b);
                 }
             }
             if before.0 != b.id() {

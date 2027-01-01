@@ -45,12 +45,23 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/ts" typescript@5.9.3 typescript-language-server@6.1.0
           export PATH="$RUNNER_TEMP/ts/node_modules/.bin:$PATH"
           cargo test --locked -p editor-language --lib live::typescript_workspace -- --exact --ignored
+          cargo test --locked -p editor-language --lib live::parallel_typescript_roots -- --exact --ignored
+          cargo test --locked -p editor-language --lib live::progress_and_file_events -- --exact --ignored
       - name: Check the TypeScript native language server and compiler independently
         run: |
           npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/native-ts" typescript@7.1.2
           export PATH="$RUNNER_TEMP/native-ts/node_modules/.bin:$PATH"
           cargo test --locked -p editor-language --lib live::native_typescript_workspace -- --exact --ignored
-      - name: Verify Go, Node, npm, pnpm, Yarn, Bun, Python, shell, CMake, CTest, Make and Ninja
+      - name: Install a checksum-pinned Bazel for the workspace fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/sigil-bazel"
+          cd "$RUNNER_TEMP/sigil-bazel"
+          curl --proto '=https' -fsS --retry 3 -o bazel https://releases.bazel.build/7.6.1/release/bazel-7.6.1-linux-x86_64
+          echo 'ac6249d1192aea9feaf49dfee2ab50c38cee2454b00cf29bbec985a11795c025  bazel' | sha256sum -c -
+          chmod +x bazel
+          echo "$PWD" >> "$GITHUB_PATH"
+          mvn --version
+      - name: Verify Bazel, Maven, Go, Node, npm, pnpm, Yarn, Bun, Python, shell, CMake, CTest, Make and Ninja
         run: |
           tools="$RUNNER_TEMP/sigil-managers"
           npm install --prefix "$tools" --no-audit --no-fund --ignore-scripts pnpm@10.34.11 yarn@1.22.22 @oven/bun-linux-x64@1.5.0

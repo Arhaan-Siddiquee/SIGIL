@@ -125,43 +125,7 @@ fn folder(path: &Path) -> Result<Value> {
     Ok(json!({"uri":uri(path)?,"name":path.file_name().unwrap_or_default().to_string_lossy()}))
 }
 
-fn snippet(src: &str) -> Result<String> {
-    // Text, numeric tab stops, escaped metacharacters, and flat defaults. Reject
-    // transforms and variables rather than silently inserting malformed source.
-    let mut out = String::new();
-    let mut s = src.chars().peekable();
-    while let Some(c) = s.next() {
-        match c {
-            '\\' => out.push(s.next().ok_or("Incomplete snippet escape")?),
-            '$' if s.peek() == Some(&'{') => {
-                s.next();
-                let mut expr = String::new();
-                loop {
-                    match s.next().ok_or("Unclosed snippet")? {
-                        '}' => break,
-                        '$' | '{' => return Err("Nested snippets are unsupported".into()),
-                        c => expr.push(c),
-                    }
-                }
-                let (index, value) = expr.split_once(':').unwrap_or((&expr, ""));
-                if index.parse::<u32>().is_err() {
-                    return Err("Unsupported snippet expression".into());
-                }
-                out.push_str(value);
-            }
-            '$' if s.peek().is_some_and(char::is_ascii_digit) => {
-                while s.peek().is_some_and(char::is_ascii_digit) {
-                    s.next();
-                }
-            }
-            '$' => return Err("Unsupported snippet variable".into()),
-            _ => out.push(c),
-        }
-    }
-    Ok(out)
-}
-
-fn completion_edits(doc: &Doc, item: &Value) -> Result<Vec<Value>> {
+fn completion_edits(doc: &Doc, item: &Value) -> Result<(Vec<Value>, crate::snippets::Stops)> {
     let mut edits = item["additionalTextEdits"]
         .as_array()
         .cloned()
@@ -178,13 +142,83 @@ fn completion_edits(doc: &Doc, item: &Value) -> Result<Vec<Value>> {
             .ok_or("Invalid completion item")?;
         primary = json!({"range":{"start":doc.position(start),"end":doc.position(doc.cursor)},"newText":text});
     }
+    let mut stops = Vec::new();
     if item["insertTextFormat"] == 2 {
-        primary["newText"] = Value::String(snippet(
-            primary["newText"].as_str().ok_or("Missing snippet text")?,
-        )?);
+        let expanded =
+            crate::snippets::expand(primary["newText"].as_str().ok_or("Missing snippet text")?)?;
+        primary["newText"] = Value::String(expanded.text);
+        stops = expanded.stops;
     }
     edits.push(primary);
-    Ok(edits)
+    if !stops.is_empty() {
+        crate::snippets::position(doc, &edits, &mut stops)?
+    }
+    Ok((edits, stops))
+}
+
+fn documentation(v: &Value) -> &str {
+    v.as_str().unwrap_or_else(|| str_at(v, "value"))
+}
+
+fn signatures(res: &Value) -> Vec<Row> {
+    let mut rows = Vec::new();
+    let items = list(&res["signatures"]);
+    let active = res["activeSignature"]
+        .as_u64()
+        .filter(|i| *i < items.len() as u64)
+        .unwrap_or_default() as usize;
+    for (i, sig) in items.iter().enumerate().take(80) {
+        let label = str_at(sig, "label");
+        let mut line = clip(label, 1024);
+        if i == active {
+            line.insert_str(0, "Active · ");
+            let args = list(&sig["parameters"]);
+            let index = sig["activeParameter"]
+                .as_u64()
+                .or_else(|| res["activeParameter"].as_u64())
+                .unwrap_or_default();
+            if let Some(param) = args.get(index as usize) {
+                let key = &param["label"];
+                let name = if let Some(name) = key.as_str() {
+                    clip(name, 256)
+                } else {
+                    let range = (key[0].as_u64(), key[1].as_u64());
+                    match range {
+                        (Some(a), Some(b)) if a < b && b - a <= 256 && b <= label.len() as u64 => {
+                            let units = label
+                                .encode_utf16()
+                                .skip(a as usize)
+                                .take((b - a) as usize)
+                                .collect::<Vec<_>>();
+                            if units.len() as u64 == b - a {
+                                String::from_utf16(&units).unwrap_or_default()
+                            } else {
+                                String::new()
+                            }
+                        }
+                        _ => String::new(),
+                    }
+                };
+                line.push_str(&format!(
+                    "\nParameter {} of {} · {}",
+                    index + 1,
+                    args.len(),
+                    name
+                ));
+                let help = documentation(&param["documentation"]);
+                if !help.is_empty() {
+                    line.push_str(&format!(" · {}", clip(help, 512)))
+                }
+            }
+            let doc = documentation(&sig["documentation"]);
+            if !doc.is_empty() {
+                line.push('\n');
+                line.push_str(&clip(doc, 1024))
+            }
+        }
+        rows.push(Row::text(line));
+    }
+    rows
 }
 
 fn semantics(doc: &Doc, legend: &Value, tokens: &Value) -> Result<Lines> {
@@ -239,11 +273,13 @@ impl Worker {
                 "general":{"positionEncodings":["utf-16"]},
                 "window":{"workDoneProgress":true},
                 "workspace":{"configuration":true,"workspaceFolders":true,"applyEdit":false,
+                    "fileOperations":{"dynamicRegistration":true,"didCreate":true,"didRename":true,"didDelete":true},
                     "workspaceEdit":{"documentChanges":true}},
                 "textDocument":{
                     "synchronization":{"didSave":true},"publishDiagnostics":{"versionSupport":true},
                     "completion":{"completionItem":{"snippetSupport":true,"insertReplaceSupport":true}},
                     "codeAction":{"codeActionLiteralSupport":{"codeActionKind":{"valueSet":["","quickfix","refactor","source.organizeImports"]}}},
+                    "signatureHelp":{"signatureInformation":{"parameterInformation":{"labelOffsetSupport":true},"activeParameterSupport":true}},
                     "hover":{"contentFormat":["plaintext","markdown"]},
                     "documentSymbol":{"hierarchicalDocumentSymbolSupport":true},
                     "callHierarchy":{},"typeHierarchy":{},"inlayHint":{},"diagnostic":{},
@@ -310,9 +346,12 @@ impl Worker {
         }
     }
     fn preview(&mut self, edits: &[Value]) -> Result<()> {
+        self.preview_fields(edits, Vec::new())
+    }
+    fn preview_fields(&mut self, edits: &[Value], stops: crate::snippets::Stops) -> Result<()> {
         let text = self.doc.apply_edits(edits)?;
         let old = self.doc.text.to_string();
-        if text == old {
+        if text == old && stops.is_empty() {
             self.view.results = Arc::new(vec![Row::text("No change")]);
             return Ok(());
         }
@@ -326,7 +365,12 @@ impl Worker {
         let doc = self.doc.clone();
         self.view.results = Arc::new(vec![Row {
             label: format!("{} proposed edits · review before applying", edits.len()),
-            patch: Some(Arc::new(Patch { doc, text, preview })),
+            patch: Some(Arc::new(Patch {
+                doc,
+                text,
+                preview,
+                stops,
+            })),
             ..Default::default()
         }]);
         Ok(())
@@ -373,7 +417,10 @@ impl Worker {
                 }
                 return self.notify(name, data);
             }
-            "previewCompletion" => return self.preview(&completion_edits(&self.doc, &input)?),
+            "previewCompletion" => {
+                let (edits, stops) = completion_edits(&self.doc, &input)?;
+                return self.preview_fields(&edits, stops);
+            }
             "previewAction" => return self.preview_workspace(&input),
             _ => pos,
         };
@@ -452,6 +499,24 @@ impl Worker {
         id: Option<&Value>,
     ) -> Result<()> {
         if let Some(id) = id {
+            if self.start.panel == crate::Panel::Language {
+                let outcome = match method {
+                    "window/workDoneProgress/create" => {
+                        Some(self.view.progress.create(&params["token"]))
+                    }
+                    "client/registerCapability" => Some(self.subscriptions.change(params, true)),
+                    "client/unregisterCapability" => Some(self.subscriptions.change(params, false)),
+                    _ => None,
+                };
+                if let Some(result) = outcome {
+                    return self.raw(match result {
+                        Ok(()) => json!({"jsonrpc":"2.0","id":id,"result":null}),
+                        Err(e) => {
+                            json!({"jsonrpc":"2.0","id":id,"error":{"code":-32602,"message":e}})
+                        }
+                    });
+                }
+            }
             let reply=match method {
                 "workspace/configuration"=>{
                     let data=&self.start.settings;
@@ -480,6 +545,11 @@ impl Worker {
             "build/publishDiagnostics" => {
                 self.diagnostics(&params["textDocument"]["uri"], &params["diagnostics"])
             }
+            "$/progress" if self.start.panel == crate::Panel::Language => {
+                if let Some(message) = self.view.progress.update(params) {
+                    self.view.log(&message);
+                }
+            }
             "$/progress" => {
                 let value = &params["value"];
                 let message = format!("{} {}", str_at(value, "title"), str_at(value, "message"));
@@ -507,6 +577,12 @@ impl Worker {
                 return Err("The server requires a position encoding other than UTF-16".into());
             }
             self.view.caps = Arc::new(res["capabilities"].clone());
+            for issue in self
+                .subscriptions
+                .initialize(&res["capabilities"]["workspace"]["fileOperations"])
+            {
+                self.view.log(&issue);
+            }
             self.notify("initialized", json!({}))?;
             if !self.start.settings.is_null() {
                 self.notify(
@@ -568,9 +644,7 @@ impl Worker {
                 }
             }
             "textDocument/signatureHelp" => {
-                for sig in list(&res["signatures"]).iter().take(80) {
-                    rows.push(Row::text(str_at(sig, "label")));
-                }
+                rows = signatures(res);
             }
             "textDocument/codeAction" => {
                 for action in list(res).iter().take(64) {
@@ -668,5 +742,23 @@ mod tests {
         doc.path = std::env::current_dir().unwrap().join("abc.rs");
         let work = json!({"changes":{(uri(&doc.path).unwrap()):[],"file:///elsewhere":[] }});
         assert!(workspace::edits(doc.path.parent().unwrap(), &doc, 1, &work).is_err());
+    }
+    #[test]
+    fn signature_parameter_uses_utf16_and_active_overload() {
+        let rows = signatures(
+            &json!({"activeSignature":1,"signatures":[{"label":"f()"},{"label":"f(🦀, b)","activeParameter":1,"parameters":[{},{"label":[6,7],"documentation":{"value":"radius"}}]}]}),
+        );
+        assert!(rows[1].label.contains("Parameter 2 of 2 · b · radius"));
+        assert_eq!(rows[0].label, "f()");
+    }
+    #[test]
+    fn completion_preserves_fields_after_import() {
+        let mut d = fixture("🦀 pri");
+        d.cursor = d.text.len_chars();
+        let (edits,stops)=completion_edits(&d,&json!({"insertTextFormat":2,"insertText":"print(${1:value})$0","additionalTextEdits":[{"range":{"start":d.position(0),"end":d.position(0)},"newText":"# ok\n"}]})).unwrap();
+        let result = d.apply_edits(&edits).unwrap();
+        assert_eq!(result, "# ok\n🦀 print(value)");
+        assert_eq!(stops[0][0], 13..18);
+        assert_eq!(stops[1][0], 19..19);
     }
 }

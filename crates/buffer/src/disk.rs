@@ -201,9 +201,16 @@ impl Source {
 }
 #[derive(Debug, Clone)]
 pub struct Receipt {
+    created: bool,
     source: Source,
     id: u64,
     identity: Arc<()>,
+}
+
+impl Receipt {
+    pub fn created_path(&self) -> Option<&Path> {
+        self.created.then_some(self.source.path.as_path())
+    }
 }
 
 impl Buffer {
@@ -320,7 +327,8 @@ impl Snapshot {
             self.write_to(&mut writer)?;
             writer.flush()?;
         }
-        let receipt = Receipt {
+        let mut receipt = Receipt {
+            created: false,
             id: self.id,
             source: Source {
                 path: path.clone(),
@@ -363,6 +371,7 @@ impl Snapshot {
         {
             return Err(conflict());
         }
+        receipt.created = !exists;
         if exists {
             tmp.persist(&path)
         } else {

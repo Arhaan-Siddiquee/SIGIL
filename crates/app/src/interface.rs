@@ -186,6 +186,13 @@ impl App {
                         if quiet(ui, "Files", "Toggle sidebar") {
                             self.command("Toggle sidebar", ctx)
                         }
+                        if let Some(label) = self
+                            .tabs
+                            .get(self.current)
+                            .and_then(|t| t.view.field_status(&t.buf))
+                        {
+                            ui.small(label);
+                        }
                         if self.pending > 0 {
                             ui.spinner();
                             if quiet(
@@ -941,9 +948,6 @@ impl App {
                         }
                         row.context_menu(|ui| {
                             for cmd in ["Move", "Copy", "Trash", "Reveal"] {
-                                if cmd == "Copy" && dir {
-                                    continue;
-                                }
                                 if ui
                                     .button(if cmd == "Move" { "Rename / move" } else { cmd })
                                     .clicked()
@@ -1033,6 +1037,7 @@ impl App {
             ui.set_width((ctx.content_rect().width()-75.).clamp(270.,535.));
             ui.horizontal(|ui|{ui.heading(&kind);ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if ui.button("Esc").clicked(){dismiss=true}})});
             if !self.modal.subject.as_os_str().is_empty(){ui.label(self.modal.subject.display().to_string());}
+            if kind=="Insert snippet"{ui.weak("Use ${1:name} for a field, $1 to repeat it and $0 for the final caret. Tab moves between fields.");}
             if kind=="Restore"{
                 if self.recovery.is_empty() {
                     ui.weak("No recovery snapshots.");

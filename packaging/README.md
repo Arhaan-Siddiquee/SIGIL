@@ -27,3 +27,7 @@ On Linux, when launched from an AppImage, SIGIL can replace that image after con
 Windows and macOS stage verified installers for manual installation. Their OS signing and removal procedures still apply. Use the distribution package manager for DEB and RPM replacements. No application silently changes installed system packages.
 
 Run `cargo test --locked -p editor-updates`. On Linux, `python3 scripts/check-updates.py target/release/sigil-editor dist` creates a disposable test key and exercises a real package against the release binary. Add `--gui` on a fresh X11 display with xdotool and the default font scale.
+
+### Reproduce an AppImage update and recovery
+
+Use a dedicated 1400×900 X11 display, two locally built SIGIL checkouts with different versions, Python 3.11+, python-xlib, xdotool and OpenSSL. Both builds must support the update panel. Keep the two package sets separate. In the older checkout run `python3 scripts/x11-update-rollback.py dist /absolute/path/to/newer/checkout`. The newer checkout must contain its own dist. The test signs a temporary feed, launches copies in extraction mode, drives both confirmation dialogs, compares hashes and rechecks versions after relaunch. It never updates the original files.

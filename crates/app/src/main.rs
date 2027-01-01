@@ -7,6 +7,7 @@ mod commands;
 mod config;
 mod conflicts;
 mod diagnostics;
+mod files;
 mod interface;
 mod keys;
 #[cfg(target_os = "linux")]
@@ -253,12 +254,17 @@ impl App {
                     path,
                     revision,
                     text,
+                    stops,
                 } => {
                     if let Some(t) = self.tabs.iter_mut().find(|t| {
                         t.path.as_ref() == Some(&path) && t.buf.id() == revision && t.page.is_none()
                     }) {
                         t.buf.select_all();
                         t.buf.insert(&text);
+                        if !stops.is_empty() && self.keys.mode != keys::Mode::Standard {
+                            self.keys.mode = keys::Mode::Insert;
+                        }
+                        t.view.start_fields(&mut t.buf, stops);
                         t.focus()
                     } else {
                         self.notice("Source changed. Request the edit again.")

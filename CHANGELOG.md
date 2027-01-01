@@ -2,6 +2,9 @@
 
 ## 0.1.0-dev.8 · Unreleased
 
+- Navigate completion fields, type into linked placeholders and see the active parameter in signature help.
+- Show concurrent language server tasks, cancel individual work tokens and send filtered explorer changes to subscribed sessions.
+- Copy folder trees through temporary staging, reject linked paths and refuse to replace existing move destinations.
 - Check opt-in, independently signed update manifests, verify downloaded installers, and back up and restore portable Linux AppImages. Production feed setup is pending.
 - Connect native macOS and Windows menus and X11 AppMenu registrars to the editor command catalog.
 - Read the source editor and move its primary caret or selection with an accessibility client. Large documents expose a labelled excerpt around the caret.

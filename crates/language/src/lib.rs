@@ -4,10 +4,14 @@ mod dap;
 mod document;
 pub mod installed;
 mod lsp;
+mod operations;
 mod panel;
+mod progress;
+pub use operations::FileChange;
 mod profiles;
 mod rpc;
 mod session;
+pub mod snippets;
 mod syntax;
 mod workspace;
 use document::Doc;
@@ -40,6 +44,7 @@ pub enum Action {
         path: PathBuf,
         revision: u64,
         text: String,
+        stops: snippets::Stops,
     },
     Select {
         start: usize,
@@ -110,6 +115,9 @@ impl Language {
         if let Some(d) = &mut self.doc {
             d.anchor = anchor.min(d.text.len_chars());
         }
+    }
+    pub fn file_change(&mut self, change: FileChange, directory: bool) {
+        self.services.file_change(change, directory);
     }
     pub fn saved(&mut self, path: &Path) {
         self.services.saved(path);

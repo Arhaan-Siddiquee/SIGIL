@@ -572,6 +572,12 @@ impl App {
                 t.saving = false;
                 match saved {
                     Ok(receipt) => {
+                        if let Some(path) = receipt.created_path() {
+                            app.lang.file_change(
+                                editor_language::FileChange::Created(path.to_owned()),
+                                false,
+                            );
+                        }
                         t.buf.mark_saved(receipt);
                         app.lang.saved(&p);
                         let new = t.path != t.buf.path().map(Path::to_path_buf);
@@ -745,60 +751,15 @@ impl App {
             return;
         }
         self.job(true, move || {
-            let execute = || -> io::Result<PathBuf> {
-                if matches!(op.as_str(), "Trash" | "Move" | "Copy")
-                    && (!source.canonicalize()?.starts_with(&root) || source.is_symlink())
-                {
-                    return Err(io::ErrorKind::PermissionDenied.into());
-                }
-                let dest = if op == "Trash" {
-                    let d = root.join(".sigil-trash");
-                    if !d.exists() {
-                        fs::create_dir(&d)?
-                    }
-                    if d.is_symlink() {
-                        return Err(io::ErrorKind::PermissionDenied.into());
-                    }
-                    d.join(format!(
-                        "{}-{}",
-                        stamp(),
-                        source.file_name().unwrap_or_default().to_string_lossy()
-                    ))
-                } else {
-                    dest
-                };
-                let parent = dest
-                    .parent()
-                    .ok_or(io::ErrorKind::InvalidInput)?
-                    .canonicalize()?;
-                if !parent.starts_with(&root)
-                    || dest.try_exists()?
-                    || dest.is_symlink()
-                    || dest.file_name().is_none()
-                {
-                    return Err(io::Error::other(
-                        "Choose a new path within the active workspace",
-                    ));
-                }
-                match op.as_str() {
-                    "New file" => {
-                        fs::File::create_new(&dest)?;
-                    }
-                    "New directory" => fs::create_dir(&dest)?,
-                    "Copy" => {
-                        let mut f = fs::File::create_new(&dest)?;
-                        io::copy(&mut fs::File::open(&source)?, &mut f)?;
-                        f.sync_all()?;
-                    }
-                    "Move" | "Trash" => fs::rename(&source, &dest)?,
-                    _ => return Err(io::ErrorKind::InvalidInput.into()),
-                }
-                Ok(dest)
-            };
-            match execute() {
+            match crate::files::execute(&root, &op, &source, dest) {
                 Err(e) => message(e),
-                Ok(path) => Box::new(move |app| {
+                Ok(change) => Box::new(move |app| {
+                    if app.root() != root {
+                        return;
+                    }
+                    app.lang.file_change(change.event, change.directory);
                     app.scan();
+                    let path = change.path;
                     if op == "New file" {
                         app.open(path, None, false, false)
                     } else {

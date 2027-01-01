@@ -1059,4 +1059,73 @@ mod protocol_tests {
             }
         }
     }
+
+    #[test]
+    #[ignore = "uses installed platform shells in real native PTYs"]
+    fn interactive_platform_profiles() {
+        let ctx = egui::Context::default();
+        let work = tempfile::tempdir().unwrap();
+        let cwd = work.path();
+        #[cfg(windows)]
+        std::fs::write(cwd.join("probe.cmd"),b"@echo off\r\necho INPUT-READY\r\nset /p item=\r\nset /a answer=item+2 >nul\r\necho SIGIL-ANSWER-%answer%\r\n>answer.txt echo %answer%\r\nexit /b 0\r\n").unwrap();
+        #[cfg(windows)]
+        let profiles = [
+            vec!["cmd.exe", "/D", "/Q", "/C", "probe.cmd"],
+            vec![
+                "powershell.exe",
+                "-NoLogo",
+                "-NoProfile",
+                "-Command",
+                "[Console]::WriteLine('INPUT-READY'); $n = [int][Console]::ReadLine() + 2; [Console]::WriteLine('SIGIL-ANSWER-' + $n); Set-Content -Path answer.txt -Value $n -Encoding ASCII",
+            ],
+        ];
+        #[cfg(not(windows))]
+        let profiles = {
+            let probe = "test -t 0 && test -t 1 || exit 1; echo INPUT-READY; read -r n; echo SIGIL-ANSWER-$((n+2)); echo $((n+2)) > answer.txt";
+            #[cfg(target_os = "macos")]
+            {
+                [
+                    vec!["/bin/bash", "--noprofile", "--norc", "-c", probe],
+                    vec!["/bin/zsh", "-f", "-c", probe],
+                ]
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                [vec!["/bin/bash", "--noprofile", "--norc", "-c", probe]]
+            }
+        };
+        for profile in profiles {
+            let name = profile[0];
+            let mut term = Term::open(&ctx, cwd, profile.into_iter().map(String::from).collect());
+            let deadline = std::time::Instant::now() + Duration::from_secs(30);
+            let mut sent = false;
+            let mut exit = None;
+            loop {
+                let screen = term.parser.lock().unwrap().screen().contents();
+                if !sent && screen.contains("INPUT-READY") {
+                    term.resize.try_send((25, 92)).unwrap();
+                    term.send(b"40\r".to_vec());
+                    sent = true;
+                }
+                if exit.is_none() {
+                    exit = term.job.as_ref().unwrap().poll()
+                }
+                if let Some(ref result) = exit {
+                    let status = result.as_ref().unwrap_or_else(|e| panic!("{name} · {e}"));
+                    assert!(status.ends_with("Success"), "{name} {status} · {screen:?}");
+                    if sent && screen.contains("SIGIL-ANSWER-42") {
+                        break;
+                    }
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "{name} · {screen:?} · {exit:?}"
+                );
+                thread::sleep(Duration::from_millis(25));
+            }
+            let output = cwd.join("answer.txt");
+            assert_eq!(std::fs::read_to_string(&output).unwrap().trim(), "42");
+            std::fs::remove_file(output).unwrap();
+        }
+    }
 }

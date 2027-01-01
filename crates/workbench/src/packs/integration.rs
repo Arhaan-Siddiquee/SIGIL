@@ -427,3 +427,80 @@ fs.writeFileSync('proof.json', JSON.stringify({agent,executable,answer:[12,30].r
         assert!(!root.join("proof.json").exists());
     }
 }
+
+#[test]
+#[ignore = "requires Maven, a JDK and access to Maven Central or a populated local cache"]
+fn maven_java_project() {
+    let dir = project(&[
+        (
+            "pom.xml",
+            r#"<project xmlns="http://maven.apache.org/POM/4.0.0">
+<modelVersion>4.0.0</modelVersion>
+<groupId>local.sigil</groupId><artifactId>calculator</artifactId><version>1.0</version>
+<properties><maven.compiler.source>17</maven.compiler.source><maven.compiler.target>17</maven.compiler.target><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+<dependencies><dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>4.13.2</version><scope>test</scope></dependency></dependencies>
+</project>"#,
+        ),
+        (
+            "src/main/java/Calculator.java",
+            "public class Calculator { public int area(int x, int y) { return x * y; } }",
+        ),
+        (
+            "src/test/java/AreaTest.java",
+            "public class AreaTest { @org.junit.Test public void rectangular() { org.junit.Assert.assertEquals(42, new Calculator().area(6, 7)); } }",
+        ),
+    ]);
+    let root = dir.path();
+    let picker = Picker::default();
+    run(root, Maven, &picker, "Build");
+    assert!(
+        root.join("target/calculator-1.0.jar")
+            .metadata()
+            .unwrap()
+            .len()
+            > 0
+    );
+    let report = root.join("target/surefire-reports/AreaTest.txt");
+    fs::remove_file(&report).unwrap();
+    run(root, Maven, &picker, "Test");
+    assert!(
+        fs::read_to_string(report)
+            .unwrap()
+            .contains("Tests run: 1, Failures: 0, Errors: 0")
+    );
+    run(root, Maven, &picker, "Clean");
+    assert!(!root.join("target").exists());
+}
+
+#[test]
+#[ignore = "requires Bazel 7 and its platform tools"]
+fn bazel_workspace() {
+    let dir = project(&[
+        ("WORKSPACE", "workspace(name = \"workflow\")\n"),
+        (
+            ".bazelrc",
+            "startup --batch\ncommon --noenable_bzlmod\nbuild --spawn_strategy=local\n",
+        ),
+        (
+            "BUILD",
+            r#"genrule(
+    name = "build_message",
+    srcs = ["message.txt"],
+    outs = ["greeting.txt"],
+    cmd = "cat $(location message.txt) > $@",
+)
+"#,
+        ),
+        ("message.txt", "built with Bazel\n"),
+    ]);
+    let root = dir.path();
+    let picker = Picker::default();
+    assert!(run(root, Bazel, &picker, "Targets").contains("//:build_message"));
+    run(root, Bazel, &picker, "Build");
+    assert_eq!(
+        fs::read_to_string(root.join("bazel-bin/greeting.txt")).unwrap(),
+        "built with Bazel\n"
+    );
+    run(root, Bazel, &picker, "Clean");
+    assert!(!root.join("bazel-bin/greeting.txt").exists());
+}

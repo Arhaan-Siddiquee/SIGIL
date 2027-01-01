@@ -107,6 +107,8 @@ jobs:
           }
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+      - name: Drive input and read back output in native platform shells
+        run: cargo test --locked -p editor-workbench terminal::protocol_tests::interactive_platform_profiles -- --ignored --exact
       - name: Check shell profiles with real Unix pseudoterminals
         if: runner.os == 'Linux'
         run: cargo test --locked -p editor-workbench terminal::protocol_tests::shell_profiles_use_a_real_tty -- --ignored --exact
@@ -124,9 +126,10 @@ jobs:
           xvfb-run -a /usr/bin/python3 scripts/x11-history.py /usr/bin/sigil-editor
           xvfb-run -a bash scripts/ui-smoke.sh /usr/bin/sigil-editor
           xvfb-run -a -s '-screen 0 1400x900x24' /usr/bin/python3 scripts/x11-panes.py /usr/bin/sigil-editor
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-explorer.py /usr/bin/sigil-editor
           dbus-run-session -- xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-appmenu.py /usr/bin/sigil-editor
           # The EXIT trap removes SIGIL, so all installed probes belong in this step.
-          for test in rectangle diagnostics extension browser conflicts terminal grammars profile; do
+          for test in snippets rectangle diagnostics extension browser conflicts terminal grammars profile; do
             xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 "scripts/x11-$test.py" /usr/bin/sigil-editor
           done
           xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-accessibility.py /usr/bin/sigil-editor --document

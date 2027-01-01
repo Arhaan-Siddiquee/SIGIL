@@ -39,6 +39,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Terminal", "Ctrl+Backtick"),
     ("Find", "Ctrl+F"),
     ("Search", "Ctrl+Shift+F"),
+    ("Insert snippet", ""),
     ("Go to line", "Ctrl+G"),
     ("Settings", "Ctrl+Comma"),
     ("Updates", ""),
@@ -289,8 +290,8 @@ impl App {
         match cmd {
             "Commands" | "Quick open" | "Open path" | "Open folder" | "Find" | "Go to line"
             | "Select regex" | "Filter selections" | "Split selections" | "Exclude selections"
-            | "Pipe" | "Workspace trust" | "Save as" | "Restore" | "Import settings"
-            | "Export settings" => self.ask(cmd),
+            | "Insert snippet" | "Pipe" | "Workspace trust" | "Save as" | "Restore"
+            | "Import settings" | "Export settings" => self.ask(cmd),
             "Edit settings TOML" => {
                 self.settings = false;
                 self.open(brand::home().join("settings.toml"), None, false, false)
@@ -612,6 +613,13 @@ impl App {
                     "Supported ex commands · w, q, u, line number, set number, set relativenumber, s/old/new/, %s/old/new/g",
                 ),
             },
+            "Insert snippet"=>{
+                if let Some(t)=self.tabs.get_mut(self.current).filter(|t|t.page.is_none()){
+                    if let Err(e)=t.view.insert_snippet(&mut t.buf,input){self.notice(e);return}
+                    if self.keys.mode!=keys::Mode::Standard{self.keys.mode=keys::Mode::Insert;}
+                    t.focus()
+                }else{self.notice("Open an editable document first.")}
+            }
             "Pipe" => self.pipe(input),
             "Find" | "Go to line" | "Select regex" | "Filter selections" | "Split selections"
             | "Exclude selections" => {

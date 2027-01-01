@@ -9,6 +9,6 @@
 - In the public Windows 11 ARM64 download checks for dev.5 through dev.7, the hosted desktop kept WWAHost in the foreground. Setup, file launch and uninstallation were exercised. Interactive keyboard automation remains unverified on that target. Windows Server x64 passed both installed and portable editing.
 - Linux AppImage coverage uses extraction and execution. The local environment has no FUSE device for a mount test.
 - Public dev.7 DMGs passed detached launches on macOS 15 and 26 on both architectures. Some duplicate macOS 15 builds were cancelled in the hosted queue. The Apple Silicon dev.7 package came from the verified parent build with identical native inputs. See PROGRESS.md for the exact runs.
-- Default idle RSS exceeded 150 MB in the two Ubuntu software-rendered VMs. Debian 13 passed that target. More measurements on physical GPUs and on Ubuntu with individual backends are needed to decide how to reduce memory without losing fallback support.
+- The dev.7 Ubuntu VM idle RSS exceeded 150 MB. Median process RSS fell below 150 MB on both Ubuntu architectures on dev.8 commit 3753dfc. Physical GPU memory, real high-refresh input and battery measurements remain open.
 
 - The updater requires a separately distributed publisher public key and an owner-signed release manifest. Signing tests use disposable keys only. No release channel is enabled by default.

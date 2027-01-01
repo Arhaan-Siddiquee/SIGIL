@@ -36,6 +36,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "Filter selections",
             "Exclude selections",
             "Expand syntax selection",
+            "Insert snippet",
             "Pipe",
             "Bookmark",
             "Next bookmark",

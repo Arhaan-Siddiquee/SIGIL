@@ -756,3 +756,118 @@ fn python_debug_attach_and_launch_together() {
         thread::sleep(Duration::from_millis(20));
     }
 }
+
+#[test]
+#[ignore = "requires Python 3 for the stdio protocol assertions"]
+fn progress_and_file_events() {
+    use crate::FileChange;
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let other = root.join("other");
+    std::fs::create_dir(&other).unwrap();
+    let mut opts = options(
+        &root,
+        Panel::Language,
+        create(&root, "main.rs", "fn main() {}"),
+    );
+    opts.roots = vec![other.clone()];
+    opts.program = "python3".into();
+    opts.args = vec![
+        "-I".into(),
+        "-u".into(),
+        "-c".into(),
+        include_str!("../tests/operations.py").into(),
+    ];
+    let mut s = launch(opts);
+    wait(&mut s, "parallel progress", |v| {
+        v.progress.active().count() == 2
+            && v.progress
+                .active()
+                .any(|w| w.percentage == Some(33) && w.cancellable && w.message == "one")
+    });
+    let accept = other.join("file with spaces.RS");
+    let ignored = other.join("skip.md");
+    let moved = other.join("moved.rs");
+    s.send(Command::File(FileChange::Created(ignored), false))
+        .unwrap();
+    std::fs::write(&accept, "").unwrap();
+    s.send(Command::File(FileChange::Created(accept.clone()), false))
+        .unwrap();
+    std::fs::rename(&accept, &moved).unwrap();
+    s.send(Command::File(
+        FileChange::Renamed {
+            from: accept,
+            to: moved.clone(),
+        },
+        false,
+    ))
+    .unwrap();
+    std::fs::remove_file(&moved).unwrap();
+    s.send(Command::File(FileChange::Deleted(moved), false))
+        .unwrap();
+    s.send(Command::CancelWork(json!(7))).unwrap();
+    wait(&mut s, "events, cancellation and clean completion", |v| {
+        v.progress.active().next().is_none()
+            && v.messages
+                .iter()
+                .any(|m| m.contains("All file events received"))
+    });
+    stop(s);
+}
+
+#[test]
+#[ignore = "requires TypeScript and typescript-language-server"]
+fn parallel_typescript_roots() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let mut sessions = Vec::new();
+    for label in ["photoEditor", "mailReader"] {
+        let dir = root.join(label);
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::write(
+            dir.join("tsconfig.json"),
+            r#"{"compilerOptions":{"noEmit":true}}"#,
+        )
+        .unwrap();
+        let doc = create(
+            &dir,
+            "main.ts",
+            &format!("export function {label}() {{return 42}}"),
+        );
+        let start = options(&dir, Panel::Language, doc.clone());
+        sessions.push((
+            Session::connect(egui::Context::default(), start),
+            doc,
+            label,
+        ));
+    }
+    for (s, doc, _) in &mut sessions {
+        wait(s, "parallel initialize", |v| v.ready);
+        send(s, doc, "textDocument/documentSymbol", Value::Null);
+    }
+    for (s, doc, label) in &mut sessions {
+        wait(s, "root-specific symbol", |v| {
+            v.results.iter().any(|row| {
+                row.label.contains(*label)
+                    && row.jump.as_ref().is_some_and(|(p, _, _)| p == &doc.path)
+            })
+        });
+        assert!(
+            s.view
+                .results
+                .iter()
+                .all(|row| row.jump.as_ref().is_none_or(|(p, _, _)| p == &doc.path))
+        );
+    }
+    stop(sessions.pop().unwrap().0);
+    let (mut s, mut doc, _) = sessions.pop().unwrap();
+    doc.text.insert(16, "new_");
+    doc.revision += 1;
+    send(&s, &doc, "textDocument/documentSymbol", Value::Null);
+    wait(&mut s, "other server survives", |v| {
+        v.results
+            .iter()
+            .any(|row| row.label.contains("new_photoEditor"))
+    });
+    stop(s);
+}
