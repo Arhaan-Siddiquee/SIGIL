@@ -6,8 +6,8 @@ on:
     branches: [main, 'sigil-dev*']
     paths:
       - '.github/workflows/toolchains.yml'
-      - 'crates/workbench/src/packs/**'
-      - 'crates/language/src/live.rs'
+      - 'crates/workbench/src/**'
+      - 'crates/language/src/**'
       - 'validation/apple/**'
       - 'validation/android/**'
 permissions:

@@ -5,7 +5,7 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, Weak,
         mpsc::{self, Receiver, SyncSender},
     },
     thread,
@@ -15,12 +15,13 @@ use vt100::{Color, MouseProtocolEncoding as Encoding, MouseProtocolMode as Mouse
 
 type Point = (u16, u16);
 type Shared = Arc<Mutex<Parser<Replies>>>;
+type Input = Weak<SyncSender<Vec<u8>>>;
 const HISTORY: usize = 2048;
 const WHITE: Color32 = Color32::from_rgb(223, 229, 236);
 const BLACK: Color32 = Color32::from_rgb(17, 20, 26);
 
 struct Replies {
-    tx: SyncSender<Vec<u8>>,
+    tx: Input,
     style: u16,
 }
 impl vt100::Callbacks for Replies {
@@ -46,12 +47,15 @@ impl vt100::Callbacks for Replies {
             (None, 0, 'c') => b"\x1b[?1;2c".to_vec(),
             _ => return,
         };
-        let _ = self.tx.try_send(bytes);
+        if let Some(tx) = self.tx.upgrade() {
+            let _ = tx.try_send(bytes);
+        }
     }
 }
 
 struct Session {
     state: Shared,
+    sender: Arc<SyncSender<Vec<u8>>>,
     input: Receiver<Vec<u8>>,
     resize: Receiver<Point>,
     ctx: egui::Context,
@@ -71,6 +75,10 @@ impl Session {
         cancel.check()?;
         let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
         drop(pair.slave);
+        // Only the live session owns the input channel. Drop it before the
+        // master on every exit so the writer can close even with scrollback
+        // and the parser still visible in a finished tab.
+        let _sender = self.sender;
         let state = self.state;
         let ctx = self.ctx;
         thread::spawn(move || {
@@ -156,7 +164,7 @@ impl Session {
 struct Term {
     name: String,
     parser: Shared,
-    input: SyncSender<Vec<u8>>,
+    input: Input,
     resize: SyncSender<Point>,
     job: Option<Job<String>>,
     status: String,
@@ -170,6 +178,8 @@ struct Term {
 impl Term {
     fn open(ctx: &egui::Context, root: &Path, command: Vec<String>) -> Self {
         let (tx, input) = mpsc::sync_channel(128);
+        let sender = Arc::new(tx);
+        let tx = Arc::downgrade(&sender);
         let (size, resize) = mpsc::sync_channel(8);
         let parser = Arc::new(Mutex::new(Parser::new_with_callbacks(
             24,
@@ -182,6 +192,7 @@ impl Term {
         )));
         let session = Session {
             state: parser.clone(),
+            sender,
             input,
             resize,
             ctx: ctx.clone(),
@@ -210,7 +221,10 @@ impl Term {
         if self.job.is_none() {
             return;
         }
-        if bytes.len() > 256 * 1024 || self.input.try_send(bytes).is_err() {
+        let Some(input) = self.input.upgrade() else {
+            return;
+        };
+        if bytes.len() > 256 * 1024 || input.try_send(bytes).is_err() {
             self.status = "Input queue full or paste exceeds 256 KiB".into();
         }
     }
@@ -909,6 +923,10 @@ mod tests {
                 loop {
                     if let Some(result) = t.job.as_ref().unwrap().poll() {
                         assert!(result.unwrap().contains('7'));
+                        assert!(
+                            t.input.upgrade().is_none(),
+                            "exited tab kept its input open"
+                        );
                         return;
                     }
                     assert!(end.elapsed() < Duration::from_secs(4));
@@ -998,7 +1016,16 @@ mod protocol_tests {
     #[test]
     fn cursor_queries_and_cjk_with_fragmented_sequences() {
         let (tx, rx) = mpsc::sync_channel(16);
-        let mut vt = Parser::new_with_callbacks(8, 300, 10, Replies { tx, style: 0 });
+        let sender = Arc::new(tx);
+        let mut vt = Parser::new_with_callbacks(
+            8,
+            300,
+            10,
+            Replies {
+                tx: Arc::downgrade(&sender),
+                style: 0,
+            },
+        );
         for byte in "猫e\u{301}\x1b[6n\x1b[5n\x1b[5 q".as_bytes() {
             vt.process(&[*byte]);
         }
@@ -1075,8 +1102,15 @@ mod protocol_tests {
                 "powershell.exe",
                 "-NoLogo",
                 "-NoProfile",
+                "-NonInteractive",
                 "-Command",
-                "[Console]::WriteLine('INPUT-READY'); $n = [int][Console]::ReadLine() + 2; [Console]::WriteLine('SIGIL-ANSWER-' + $n); Set-Content -Path answer.txt -Value $n -Encoding ASCII",
+                concat!(
+                    "$ErrorActionPreference='Stop'; [Console]::WriteLine('INPUT-READY'); ",
+                    "while ([Console]::WindowWidth -ne 92) { [Threading.Thread]::Sleep(20) }; ",
+                    "[Console]::WriteLine('RESIZE-READY'); $n = [int][Console]::ReadLine() + 2; ",
+                    "[IO.File]::WriteAllText([IO.Path]::Combine($PWD.Path,'answer.txt'), [string]$n); ",
+                    "[Console]::WriteLine('SIGIL-ANSWER-' + $n); exit 0"
+                ),
             ],
         ];
         #[cfg(not(windows))]
@@ -1098,12 +1132,17 @@ mod protocol_tests {
             let name = profile[0];
             let mut term = Term::open(&ctx, cwd, profile.into_iter().map(String::from).collect());
             let deadline = std::time::Instant::now() + Duration::from_secs(30);
+            let mut resized = false;
             let mut sent = false;
             let mut exit = None;
             loop {
                 let screen = term.parser.lock().unwrap().screen().contents();
-                if !sent && screen.contains("INPUT-READY") {
+                if !resized && screen.contains("INPUT-READY") {
                     term.resize.try_send((25, 92)).unwrap();
+                    resized = true;
+                }
+                if resized && !sent && (name != "powershell.exe" || screen.contains("RESIZE-READY"))
+                {
                     term.send(b"40\r".to_vec());
                     sent = true;
                 }
@@ -1113,13 +1152,15 @@ mod protocol_tests {
                 if let Some(ref result) = exit {
                     let status = result.as_ref().unwrap_or_else(|e| panic!("{name} · {e}"));
                     assert!(status.ends_with("Success"), "{name} {status} · {screen:?}");
+                    assert!(term.input.upgrade().is_none(), "{name} input still open");
                     if sent && screen.contains("SIGIL-ANSWER-42") {
                         break;
                     }
                 }
                 assert!(
                     std::time::Instant::now() < deadline,
-                    "{name} · {screen:?} · {exit:?}"
+                    "{name} · {screen:?} · {exit:?} · resized={resized} sent={sent} open={}",
+                    term.input.upgrade().is_some()
                 );
                 thread::sleep(Duration::from_millis(25));
             }
