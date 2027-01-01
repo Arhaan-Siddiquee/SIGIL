@@ -41,6 +41,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Search", "Ctrl+Shift+F"),
     ("Go to line", "Ctrl+G"),
     ("Settings", "Ctrl+Comma"),
+    ("Updates", ""),
     ("Help", "F1"),
     ("Bookmark", "Ctrl+F2"),
     ("Next bookmark", "F2"),
@@ -355,6 +356,7 @@ impl App {
                 self.focus()
             }
             "Settings" => self.settings = true,
+            "Updates" => self.show_updates(),
             "Help" => self.help = true,
             "Fullscreen" => {
                 self.fullscreen = !self.fullscreen;

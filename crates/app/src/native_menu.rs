@@ -20,6 +20,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "New window",
             "Restore",
             "Workspace trust",
+            "Updates",
         ],
     ),
     (
@@ -149,6 +150,7 @@ impl crate::App {
             if self.ready
                 && self.modal.kind.is_empty()
                 && !self.settings
+                && !self.updates.open
                 && !self.help
                 && self.review.is_none()
             {

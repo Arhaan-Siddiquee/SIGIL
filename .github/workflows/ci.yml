@@ -120,6 +120,7 @@ jobs:
           trap 'sudo apt-get remove -y sigil-editor' EXIT
           sigil-editor --version
           xvfb-run -a bash packaging/smoke-linux.sh
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/check-updates.py /usr/bin/sigil-editor dist --gui
           xvfb-run -a /usr/bin/python3 scripts/x11-history.py /usr/bin/sigil-editor
           xvfb-run -a bash scripts/ui-smoke.sh /usr/bin/sigil-editor
           xvfb-run -a -s '-screen 0 1400x900x24' /usr/bin/python3 scripts/x11-panes.py /usr/bin/sigil-editor

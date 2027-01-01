@@ -175,3 +175,14 @@ Combined adapter selection | 105792, 106108, 105600, 106120, 105528 | 103.3 MiB 
 Vulkan first | 88840, 88540, 88620, 88516, 88748 | 86.5 MiB | 0–0.2% | 180.32 ms
 
 No sampled child processes. The new default also passed 20 edit/save/undo/resave cycles in 24.5 s. First and last five-sample median RSS measured 95,976 and 96,204 KiB. All samples had 10 descriptors and 29 threads. This short test cannot establish long-run leak freedom. The first menu measurement includes neither a physical display nor a guaranteed cold disk cache. Dedicated GPU memory, hardware frame rate and the revised Ubuntu figures remain unmeasured here.
+
+## dev.8 branch, installed Ubuntu builds
+
+[Run 52906999986](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52906999986) used GitHub-hosted Ubuntu 24.04, kernel 7.0.0-1020-azure and glibc 2.39, optimized DEB installs of commit `3753dfc`, Xvfb 1400×900 and default graphics selection. Each architecture ran five launches with `scripts/x11-launch.py` and five separate empty-window measurements with `scripts/desktop-bench.py --runs 5 --idle 5`. The runner did not record CPU model or hardware graphics measurements. The preceding forced OpenGL test used Mesa 25.2.8 llvmpipe.
+
+Architecture | Median mapped | Median first menu pixels | Median editor RSS | CPU sample | Children
+---|---|---|---|---|---
+x86_64 | 67.52 ms | 71.39 ms | 135,928 KiB (132.7 MiB) | 0% | 0
+aarch64 | 72.35 ms | 75.80 ms | 137,188 KiB (134.0 MiB) | 0% | 0
+
+Both medians were below 150 MB. Neither met the 100 MB stretch target. Page caches were uncontrolled. CPU resolution is limited by the kernel tick interval. These samples cannot establish cold launch, physical display latency or 120 Hz performance.

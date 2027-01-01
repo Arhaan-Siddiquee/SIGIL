@@ -50,8 +50,12 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/native-ts" typescript@7.1.2
           export PATH="$RUNNER_TEMP/native-ts/node_modules/.bin:$PATH"
           cargo test --locked -p editor-language --lib live::native_typescript_workspace -- --exact --ignored
-      - name: Verify Go, Node, npm, Python, shell, CMake, CTest, Make and Ninja
+      - name: Verify Go, Node, npm, pnpm, Yarn, Bun, Python, shell, CMake, CTest, Make and Ninja
         run: |
+          tools="$RUNNER_TEMP/sigil-managers"
+          npm install --prefix "$tools" --no-audit --no-fund --ignore-scripts pnpm@10.34.11 yarn@1.22.22 @oven/bun-linux-x64@1.5.0
+          export PATH="$tools/node_modules/@oven/bun-linux-x64/bin:$tools/node_modules/.bin:$PATH"
+          export npm_config_offline=true YARN_OFFLINE=true BUN_CONFIG_NO_INSTALL=1
           cargo test --locked -p editor-workbench --lib packs::integration:: -- --ignored --skip android_debug
 
   android:

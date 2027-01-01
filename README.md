@@ -6,6 +6,8 @@ SIGIL is an experimental native code editor for local development. Rust, wgpu, w
 
 **Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.7/SIGIL-0.1.0-dev.7-windows-x86_64-setup.exe) · [All 12 packages and checksums](https://sigil-editor.vercel.app/#download) · [Release notes](https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.7).
 
+**Branch builds** · [Native checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/workflows/ci.yml?query=branch%3Asigil-dev8) publish temporary archives for successful platform jobs. GitHub requires sign-in and expires these archives after seven days. Use the latest tested commit and review [security notes](SECURITY.md). This is a development branch. The website still offers dev.7. See [development notes](CHANGELOG.md) and [manual update setup](packaging/README.md#signed-update-feeds-in-dev8).
+
 Dev.7 adds [Git conflict review](https://sigil-editor.vercel.app/guide.html#conflicts), extra checks on clone and worktree destinations, module-specific tools and a TypeScript 7 launcher. Review each version of a change, edit the result, then save and stage separately.
 
 Dev.6 added a file browser, installable local selection extensions, trusted Lua reload on request, language and workspace preferences, settings transfer and optional local diagnostics. Choose **Browse** with Alt+B in Open path, Open folder and Save as. Alt+Up opens the parent.

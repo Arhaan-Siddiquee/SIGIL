@@ -301,6 +301,9 @@ impl App {
             self.preferences(ctx);
             self.diagnostics_view(ctx);
         }
+        if self.updates.open {
+            self.updates_view(ctx);
+        }
         if self.help {
             self.help_view(ctx)
         }
@@ -436,7 +439,11 @@ impl App {
         let t = &mut self.tabs[i];
         let normal = t.page.is_none();
         let lang = (normal && i == self.current).then_some(&self.lang);
-        let focus = i == self.current && self.modal.kind.is_empty() && !self.settings && !self.help;
+        let focus = i == self.current
+            && self.modal.kind.is_empty()
+            && !self.settings
+            && !self.help
+            && !self.updates.open;
         let options = self.cfg.for_file(t.path.as_deref());
         let active = t.view.draw(
             ui,

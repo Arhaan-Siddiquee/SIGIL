@@ -16,6 +16,7 @@ mod native_menu;
 mod panes;
 mod picker;
 mod storage;
+mod updates;
 use brand::{NAME, VERSION};
 use config::Settings;
 use editor_buffer::{Buffer, Selection};
@@ -51,6 +52,7 @@ struct Prompt {
 }
 struct App {
     native_menu: native_menu::NativeMenu,
+    updates: updates::Updates,
     cfg: Settings,
     keys: keys::Keys,
     renderer: Option<canvas::Renderer>,
@@ -101,6 +103,7 @@ impl App {
     fn new(ctx: &Context, args: Vec<PathBuf>, fresh: bool) -> Self {
         let mut app = Self {
             native_menu: Default::default(),
+            updates: Default::default(),
             cfg: Default::default(),
             keys: Default::default(),
             renderer: None,
@@ -323,7 +326,7 @@ impl eframe::App for App {
         }
         self.loaded_focus = focused;
         self.dispatch_menu(ctx);
-        if self.modal.kind.is_empty() && !self.settings && !self.help {
+        if self.modal.kind.is_empty() && !self.settings && !self.help && !self.updates.open {
             self.shortcuts(ctx)
         }
         self.validate_language(ctx);
@@ -347,10 +350,18 @@ impl eframe::App for App {
     }
     fn on_exit(&mut self) {
         self.native_menu = Default::default();
+        self.updates.cancel();
         self.cancel.store(true, Ordering::Release)
     }
 }
 fn main() {
+    if let Some(result) = updates::cli() {
+        if let Err(e) = result {
+            eprintln!("Update failed · {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if let Some(result) = editor_language::installed::cli(std::env::args_os().skip(1)) {
         if let Err(message) = result {
             eprintln!("Grammar error: {message}");

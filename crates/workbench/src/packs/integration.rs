@@ -373,3 +373,57 @@ fn ios_application() {
     action("Stop simulator");
     println!("Verified app launch and SwiftUI onAppear inside iOS Simulator.");
 }
+
+#[test]
+#[ignore = "requires Node.js, pnpm, Yarn and Bun on PATH"]
+fn package_manager_scripts() {
+    for (file, expected) in [
+        ("pnpm-lock.yaml", "pnpm"),
+        ("yarn.lock", "yarn"),
+        ("bun.lock", "bun"),
+    ] {
+        let dir = project(&[
+            (
+                "app/package.json",
+                r#"{"name":"local-app","version":"1.0.0","private":true,"scripts":{"test":"node integration.cjs"}}"#,
+            ),
+            (
+                "app/integration.cjs",
+                r#"const fs = require('node:fs');
+const agent = process.env.npm_config_user_agent || '';
+const executable = process.env.npm_execpath || '';
+fs.writeFileSync('proof.json', JSON.stringify({agent,executable,answer:[12,30].reduce((a,b)=>a+b)}));
+"#,
+            ),
+        ]);
+        let root = dir.path();
+        let module = root.join("app");
+        // The fixture has no dependencies. Check locked tool selection
+        // without installing packages or allowing a version manager to run.
+        let lock = match expected {
+            "pnpm" => "lockfileVersion: '9.0'\nimporters:\n  .: {}\n",
+            "yarn" => "# yarn lockfile v1\n",
+            _ => {
+                r#"{"lockfileVersion": 1, "workspaces": {"": {"name":"local-app"}}, "packages": {}}"#
+            }
+        };
+        fs::write(module.join(file), lock).unwrap();
+        let catalog = Catalog::scan(root, &Cancel::default()).unwrap();
+        let web = catalog.modules.iter().find(|m| m.kind == Web).unwrap();
+        assert_eq!(web.manager, expected);
+        let mut picker = Picker::default();
+        picker.reset();
+        assert!(!module.join("proof.json").exists());
+        run(root, Web, &picker, "Run test");
+        let result: serde_json::Value =
+            serde_json::from_slice(&fs::read(module.join("proof.json")).unwrap()).unwrap();
+        assert_eq!(result["answer"], 42);
+        let agent = result["agent"].as_str().unwrap();
+        let executable = result["executable"].as_str().unwrap();
+        assert!(
+            agent.starts_with(&format!("{expected}/")) || executable.contains(expected),
+            "wrong runner for {expected}: {result}"
+        );
+        assert!(!root.join("proof.json").exists());
+    }
+}
