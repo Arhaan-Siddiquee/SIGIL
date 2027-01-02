@@ -1,194 +1,121 @@
 name: Published desktop downloads
 on:
-  workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - 'website/releases.js'
-      - 'scripts/verify-release.py'
-      - 'scripts/test_process_sample.py'
-      - 'scripts/process_sample.py'
-      - 'scripts/x11-stability.py'
-      - 'scripts/desktop-bench.py'
-      - 'scripts/x11-launch.py'
-      - 'scripts/x11-drop.py'
-      - 'scripts/x11-accessibility.py'
-      - 'scripts/x11-conflicts.py'
-      - 'scripts/x11-panes.py'
-      - 'scripts/x11-large.py'
-      - 'scripts/x11-workflow.py'
-      - 'packaging/smoke-wayland.sh'
-      - 'packaging/smoke-fedora.sh'
-      - 'packaging/smoke-published-windows.ps1'
-      - 'packaging/check-windows.ps1'
-      - '.github/workflows/downloads.yml'
+    paths: ['.github/workflows/downloads.yml']
 permissions:
+  actions: read
   contents: read
 jobs:
-  published:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 18
+  promote:
+    if: >-
+      github.repository == 'Arhaan-Siddiquee/SIGIL' &&
+      github.event.repository.private == false &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.event.before == '73cb856601a154f2f53a7aecec05c7032cb9ca19' &&
+      github.event.head_commit.message == 'Publish verified SIGIL 0.1.0-dev.8 from 499e1a5'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Arhaan-Siddiquee/SIGIL
+      SOURCE: '499e1a5f2b63d1e34ec3780714f393564928ba31'
+      MERGED: '73cb856601a154f2f53a7aecec05c7032cb9ca19'
+      NATIVE: '53161804286'
+      TOOLS: '53161804274'
+      TAG: v0.1.0-dev.8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: '73cb856601a154f2f53a7aecec05c7032cb9ca19'
+          fetch-depth: 2
           persist-credentials: false
-      - name: Download public files and check the pinned website manifest
-        id: public
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag=$(python3 -c 'import json,pathlib; print(json.loads(pathlib.Path("website/releases.js").read_text().strip().removeprefix("window.sigilRelease = ").removesuffix(";"))["tag_name"])')
-          python3 scripts/verify-release.py "$tag" --pin --github-cli
-          git diff --exit-code -- website/releases.js
-          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
-      - name: Install public DEB and test native Wayland surface
-        id: deb
-        run: |
-          cpu=$(uname -m)
-          [[ "$cpu" == "aarch64" || "$cpu" == "x86_64" ]]
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ./dist/public/*linux-"$cpu".deb python3-xlib weston mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool imagemagick tesseract-ocr tesseract-ocr-eng libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2
-          test "$(sigil-editor --version)" = "SIGIL $VERSION"
-          bash packaging/smoke-wayland.sh
-      - name: Exercise large file and keyboard workflows on X11
-        if: always() && steps.public.outcome == 'success' && !cancelled()
-        run: |
-          xvfb-run -a -s '-screen 0 1400x900x24' /usr/bin/python3 scripts/x11-panes.py /usr/bin/sigil-editor
-          xvfb-run -a -s '-screen 0 1400x900x24' python3 scripts/x11-large.py /usr/bin/sigil-editor
-          xvfb-run -a -s '-screen 0 1400x900x24' python3 scripts/x11-workflow.py /usr/bin/sigil-editor
-      - name: Start the public AppImage and test editing on the extracted binary
+      - name: Verify the exact reviewed tree and successful build runs
         run: |
           set -euo pipefail
-          package="$PWD/dist/public/SIGIL-$VERSION-linux-$(uname -m).AppImage"
-          chmod +x "$package"
-          test "$("$package" --appimage-extract-and-run --version)" = "SIGIL $VERSION"
-          scratch=$(mktemp -d)
-          (cd "$scratch" && "$package" --appimage-extract >/dev/null)
-          test "$(readlink "$scratch/squashfs-root/AppRun")" = "usr/bin/sigil-editor"
-          xvfb-run -a -s '-screen 0 1400x900x24' bash scripts/ui-smoke.sh "$scratch/squashfs-root/AppRun"
-      - name: Install and remove public RPM in Fedora 44
-        if: always() && steps.public.outcome == 'success' && !cancelled()
-        run: |
-          docker run --rm -i -e VERSION --mount "type=bind,src=$PWD/dist/public,dst=/packages,readonly" \
-            registry.fedoraproject.org/fedora@sha256:edabade172976c6dae229b300a1f88edea804bc94e9836edb7304059eb3aa2a5 \
-            bash -s < packaging/smoke-fedora.sh
-      - name: Check file drops, resizing, clipboard and conflict review on the public DEB
-        if: always() && steps.deb.outcome == 'success' && !cancelled()
-        run: |
-          xvfb-run -a -s '-noreset -screen 0 2000x1300x24' /usr/bin/python3 scripts/x11-drop.py /usr/bin/sigil-editor --scale 1.5
-          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-conflicts.py /usr/bin/sigil-editor
-      - name: Validate the process sampler and repeat save and undo on the installed editor
-        if: always() && steps.deb.outcome == 'success' && !cancelled()
-        run: |
-          python3 scripts/test_process_sample.py
-          xvfb-run -a -s '-noreset -screen 0 1400x900x24' python3 scripts/x11-stability.py --bin /usr/bin/sigil-editor --cycles 20
-      - name: Open Preferences through the Linux accessibility bus
-        if: always() && steps.deb.outcome == 'success' && !cancelled()
-        run: |
-          sudo apt-get install -y --no-install-recommends at-spi2-core dbus-daemon gir1.2-atspi-2.0 python3-gi libglib2.0-bin
-          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-accessibility.py /usr/bin/sigil-editor
-      - name: Measure empty profile memory, idle CPU and first menu on the installed DEB
-        if: always() && steps.deb.outcome == 'success' && !cancelled()
+          test "$(git rev-parse HEAD)" = "$MERGED"
+          test "$(git rev-parse HEAD^2)" = "$SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$SOURCE^{tree}")"
+          test "$(git rev-parse HEAD^{tree})" = "7b04c6d07b7c79c138545d12c9da97e27b8f9f9b"
+          test "$TAG" = "v$(python3 -c 'import tomllib;print(tomllib.load(open("crates/app/Cargo.toml","rb"))["package"]["version"])')"
+          gh api "repos/$GH_REPO/compare/$MERGED...$GITHUB_SHA" > updated.json
+          jq -e --arg base "$MERGED" '.merge_base_commit.sha==$base and .ahead_by==1 and [.files[].filename]==[".github/workflows/downloads.yml"]' updated.json
+          verify_run() {
+            gh api "repos/$GH_REPO/actions/runs/$1" > run.json
+            jq -e --arg sha "$SOURCE" --arg path ".github/workflows/$2.yml" '.head_sha==$sha and .head_branch=="sigil-dev8" and .event=="push" and .path==$path and .head_repository.full_name=="Arhaan-Siddiquee/SIGIL" and .conclusion=="success"' run.json
+            gh api "repos/$GH_REPO/actions/runs/$1/jobs?per_page=100" > "$2-jobs.json"
+          }
+          verify_run "$TOOLS" toolchains
+          verify_run "$NATIVE" ci
+          jq -e '[.jobs[]|select(.conclusion=="success")|.name]|sort==["android (emulator)","android (packages)","debugger","swift"]' toolchains-jobs.json
+          jq -e '.jobs[] | select(.name=="policy" and .conclusion=="success") | .id' ci-jobs.json
+      - name: Verify each native test, archive digest and package manifest
         run: |
           set -euo pipefail
-          uname -srm
-          lscpu | grep -E 'Architecture|^CPU\(s\)|Model name|^Vendor ID'
-          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-launch.py --bin /usr/bin/sigil-editor --runs 5 | tee startup.log
-          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/desktop-bench.py --bin /usr/bin/sigil-editor --idle 5 --runs 5 | tee idle.log
-          # Desktop diagnostics can precede the Python result on stdout.
-          grep '^{"samples":' startup.log | jq -ecs 'select(length==1) | .[0] | select((.samples|length)==5 and .median.menu_pixels_ms>0) | .median'
-          sed -n '/^{$/,/^}$/p' idle.log | jq -ecs 'select(length==1) | .[0] | select(.child_sampler=="ps-tree-v1" and (.samples|length)==5 and all(.samples[]; .rss_kib>0))'
-      - name: Remove the installed DEB
-        if: always() && steps.public.outcome == 'success'
-        run: sudo apt-get remove -y sigil-editor
-
-  windows:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [windows-2025, windows-11-arm]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Check public setup, portable launch, desktop availability and uninstall
-        id: desktop
-        shell: pwsh
-        env:
-          SIGIL_RUNNER: ${{ runner.environment }}
-        run: ./packaging/smoke-published-windows.ps1
-      - name: Confirm both select, replace, save, undo and resave checks ran
-        if: steps.desktop.outputs.keyboard != 'blocked'
-        shell: pwsh
-        run: |
-          if ('${{ steps.desktop.outputs.keyboard }}' -ne 'verified') { throw 'Missing keyboard test result' }
-          Add-Content $env:GITHUB_STEP_SUMMARY 'Keyboard editing verified in both installed and portable SIGIL.'
-
-  apple:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Build and mount on macOS 15 in ci.yml. Exercise the same public
-        # artifacts after copying and detaching on a newer OS here.
-        runner: [macos-26, macos-26-intel]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Check the public DMG, copy the app and open a Swift source file
-        shell: bash
-        run: |
-          set -euo pipefail
-          arch=$(uname -m)
-          case "$arch" in
-            arm64) cpu=aarch64 ;;
-            x86_64) cpu=x86_64 ;;
-            *) exit 1 ;;
-          esac
-          sed -e 's/^window.sigilRelease = //' -e 's/;$//' website/releases.js > "$RUNNER_TEMP/pin.json"
-          tag=$(jq -er '.tag_name' "$RUNNER_TEMP/pin.json")
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.-]+)?$ ]]
-          file="SIGIL-${tag#v}-macos-$cpu.dmg"
-          url="https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/$tag/$file"
-          digest=$(jq -er --arg url "$url" --arg file "$file" '.assets[] | select(.name==$file and .browser_download_url==$url) | .digest' "$RUNNER_TEMP/pin.json")
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          cd "$RUNNER_TEMP"
-          curl --proto '=https' --proto-redir '=https' -fsSL --max-time 180 --retry 3 -o checked.dmg "$url"
-          echo "${digest#sha256:}  checked.dmg" | shasum -a 256 -c -
-          mount="$RUNNER_TEMP/preview-mount"
-          hdiutil attach -readonly -nobrowse -mountpoint "$mount" checked.dmg
-          trap 'hdiutil detach "$mount"' EXIT
-          install="$RUNNER_TEMP/Install test"
-          mkdir "$install"
-          ditto "$mount/SIGIL.app" "$install/SIGIL.app"
-          hdiutil detach "$mount"
-          trap - EXIT
-          codesign --verify --deep --strict "$install/SIGIL.app"
-          bin="$install/SIGIL.app/Contents/MacOS/sigil-editor"
-          test "$(lipo -archs "$bin")" = "$arch"
-          test "$("$bin" --version)" = "SIGIL ${tag#v}"
-          export SIGIL_HOME="$RUNNER_TEMP/isolated-profile"
-          echo 'let answer = 42' > "Preview sample.swift"
-          "$bin" "$RUNNER_TEMP/Preview sample.swift" &
-          editor=$!
-          trap 'kill "$editor" 2>/dev/null || true; wait "$editor" || true' EXIT
-          for i in {1..120}; do
-            kill -0 "$editor"
-            if jq -e '.active | endswith("/Preview sample.swift")' "$SIGIL_HOME/session.json" 2>/dev/null; then
-              sleep 2
-              kill -0 "$editor"
-              echo "Copied SIGIL $tag opened the file after detaching the $arch disk image."
-              exit 0
-            fi
-            sleep 0.25
+          mkdir dist
+          retrieve() {
+            jq -e --argjson id "$1" --arg name "native (${3#native-})" '.jobs[] | select(.id==$id and .conclusion=="success" and .name==$name) | .name' ci-jobs.json
+            gh api "repos/$GH_REPO/actions/artifacts/$2" > archive.json
+            jq -e --arg sha "$SOURCE" --argjson run "$NATIVE" --arg name "$3" --arg digest "sha256:$4" '.name==$name and .digest==$digest and .workflow_run.id==$run and .workflow_run.head_sha==$sha and .expired==false' archive.json
+            gh api "repos/$GH_REPO/actions/artifacts/$2/zip" > artifact.zip
+            echo "$4  artifact.zip" | sha256sum -c -
+            python3 - <<'PY'
+          import pathlib,re,zipfile
+          with zipfile.ZipFile('artifact.zip') as z:
+              for info in z.infolist():
+                  if not re.fullmatch(r'SIGIL-0\.1\.0-dev\.8-[a-zA-Z0-9._-]+',info.filename) or not (0<info.file_size<=536870912):
+                      raise SystemExit("Unexpected artifact member")
+                  with (pathlib.Path('dist')/info.filename).open('xb') as out:
+                      out.write(z.read(info))
+          PY
+          }
+          retrieve 164623957719 18411605342 native-windows-11-arm 3496631c03bc53a8c8290bd1e62a6e8e52500e8e32e0f76ecd714e2f94755270
+          retrieve 164623957456 18411318526 native-macos-15-intel 2c21b9b2a6e02a34b01ef430ce201e0e9c0fe7153d39d3a2750e4d1cfebc139f
+          retrieve 164623957478 18411172262 native-macos-15 c379d885fd057381e6e902c1f5841b78b25167e3eae7209cce453df280c0dcf4
+          retrieve 164623957662 18410842598 native-windows-2025 3214a9ccebdf82e584bc398c0fdf2c50f4cb42644bb3f8272fe63f90942693fa
+          retrieve 164623957535 18409829918 native-ubuntu-24.04 eac54a09e78dc3bd3ff4b25f9ccc2e2809bf0dbac3e613ed5a629c9ccc42c255
+          retrieve 164623957185 18409819779 native-ubuntu-24.04-arm 42eb599542fe269012c1f95c14a590092e065d2419109188409753bcad26a288
+          cd dist
+          for prefix in SIGIL-0.1.0-dev.8-{windows-{x86_64,aarch64},linux-{x86_64,aarch64},macos-{x86_64,aarch64}}; do
+            sha256sum -c "$prefix-SHA256SUMS.txt"
+            test -s "$prefix.cdx.json"
+            test -s "$prefix-NOTICES.txt"
+            case "$prefix" in
+              *linux*) test -s "$prefix.deb"; test -s "$prefix.rpm"; test -s "$prefix.AppImage" ;;
+              *windows*) test -s "$prefix-setup.exe"; test -s "$prefix-portable.zip" ;;
+              *macos*) test -s "$prefix.dmg" ;;
+              *) exit 1 ;;
+            esac
           done
-          echo "Installed app failed to open the requested file" >&2
-          exit 1
+          test "$(find . -type f | wc -l)" -eq 30
+      - name: Publish the verified prerelease at the merged commit
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          if gh release view "$TAG" --json tagName >/dev/null 2>&1; then
+            echo 'Version already exists. Refusing to replace assets.'
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo 'A tag already exists. Refusing to repoint it.'
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          **Development prerelease** with native menus, accessible document selections, linked snippet fields, safer Explorer moves, cancellable language server tasks, terminal keyboard routing and opt-in Lua profile commands. Save backups of important projects.
+
+          - **Windows** · Choose the matching x64 or ARM64 setup program, or extract a portable ZIP and run Portable.cmd. The files are unsigned and may trigger SmartScreen.
+          - **Linux** · Choose the DEB, RPM or AppImage matching your architecture. These packages are unsigned. Make the AppImage executable before launching.
+          - **macOS** · Choose the matching Intel or Apple Silicon DMG. Both apps have ad hoc signatures without Apple notarization. Gatekeeper may prevent opening the app.
+
+          Verify the SHA-256 file for your platform before installation. The new manual updater accepts separately signed feeds. No official update key or channel is bundled. [Guide](https://sigil-editor.vercel.app/guide.html#install) · [Native tests](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/53161804286) · [Toolchain checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/53161804274) · [Limitations](https://github.com/Arhaan-Siddiquee/SIGIL/blob/73cb856601a154f2f53a7aecec05c7032cb9ca19/FEATURE_MATRIX.md)
+          NOTES
+          gh release create "$TAG" dist/* --target "$MERGED" --prerelease --title 'SIGIL 0.1.0-dev.8 · Linked snippets and native menus' --notes-file notes.md
+      - name: Download and validate the public release, including every package, notice and SBOM
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json isDraft,isPrerelease | jq -e '.isDraft==false and .isPrerelease==true'
+          python3 scripts/verify-release.py "$TAG" --pin --github-cli
+          cat website/releases.js
