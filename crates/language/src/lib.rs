@@ -2,11 +2,16 @@
 mod bsp;
 mod dap;
 mod document;
+pub mod installed;
 mod lsp;
+mod operations;
 mod panel;
+mod progress;
+pub use operations::FileChange;
 mod profiles;
 mod rpc;
 mod session;
+pub mod snippets;
 mod syntax;
 mod workspace;
 use document::Doc;
@@ -39,6 +44,7 @@ pub enum Action {
         path: PathBuf,
         revision: u64,
         text: String,
+        stops: snippets::Stops,
     },
     Select {
         start: usize,
@@ -50,6 +56,7 @@ pub enum Action {
 pub struct Language {
     doc: Option<Doc>,
     parser: Option<syntax::Background>,
+    grammar_trust: bool,
     syntax: Arc<syntax::Syntax>,
     action: Option<Action>,
     services: panel::Services,
@@ -74,12 +81,13 @@ impl Language {
             cursor,
             anchor: cursor,
         };
-        if !self.doc.as_ref().is_some_and(|old| old.current(&d)) {
+        if self.grammar_trust != trusted || !self.doc.as_ref().is_some_and(|old| old.current(&d)) {
+            self.grammar_trust = trusted;
             self.syntax = Arc::default();
             let parser = self
                 .parser
                 .get_or_insert_with(|| syntax::Background::new(ctx.clone()));
-            parser.send(d.clone());
+            parser.send(d.clone(), trusted);
         }
         if let Some(s) = self.parser.as_ref().and_then(|p| p.take(&d)) {
             self.syntax = s;
@@ -87,10 +95,29 @@ impl Language {
         self.services.update(ctx, root, trusted, &d);
         self.doc = Some(d);
     }
+    /// Only use the current parse tree. A stale cursor or a switched tab must
+    /// never apply offsets from a different rope.
+    pub fn expand(
+        &self,
+        text: &ropey::Rope,
+        anchor: usize,
+        cursor: usize,
+    ) -> Option<(usize, usize)> {
+        let mut doc = self.doc.clone()?;
+        if !doc.text.is_instance(text) || anchor.max(cursor) > text.len_chars() {
+            return None;
+        }
+        doc.anchor = anchor;
+        doc.cursor = cursor;
+        self.syntax.expansion(&doc)
+    }
     pub fn set_anchor(&mut self, anchor: usize) {
         if let Some(d) = &mut self.doc {
             d.anchor = anchor.min(d.text.len_chars());
         }
+    }
+    pub fn file_change(&mut self, change: FileChange, directory: bool) {
+        self.services.file_change(change, directory);
     }
     pub fn saved(&mut self, path: &Path) {
         self.services.saved(path);

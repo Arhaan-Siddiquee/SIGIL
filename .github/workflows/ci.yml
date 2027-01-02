@@ -3,7 +3,7 @@ name: Native editor
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'sigil-dev*']
     paths-ignore:
       - 'website/**'
       - '.github/workflows/toolchains.yml'
@@ -59,8 +59,6 @@ jobs:
         with:
           tool: cargo-audit
       - run: cargo audit --file Cargo.lock
-      - name: Rebuild the D-Bus backport from its source archive and audit upstream
-        run: python3 scripts/verify-dbus.py
 
   native:
     strategy:
@@ -98,7 +96,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends desktop-file-utils libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2 mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool rpm python3-xlib
+          sudo apt-get install -y --no-install-recommends desktop-file-utils libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxrandr2 libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers fonts-dejavu-core xvfb xauth xdotool rpm zsh fish python3-xlib at-spi2-core dbus-daemon gir1.2-atspi-2.0 python3-gi libglib2.0-bin
       - name: Windows packaging tools
         if: runner.os == 'Windows'
         shell: pwsh
@@ -109,6 +107,11 @@ jobs:
           }
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+      - name: Drive input and read back output in native platform shells
+        run: cargo test --locked -p editor-workbench terminal::protocol_tests::interactive_platform_profiles -- --ignored --exact
+      - name: Check shell profiles with real Unix pseudoterminals
+        if: runner.os == 'Linux'
+        run: cargo test --locked -p editor-workbench terminal::protocol_tests::shell_profiles_use_a_real_tty -- --ignored --exact
       - run: cargo build --locked --release --package sigil-editor
       - name: Build native artifacts, Rust SBOM, notices and checksums
         run: python packaging/release.py --built
@@ -119,13 +122,26 @@ jobs:
           trap 'sudo apt-get remove -y sigil-editor' EXIT
           sigil-editor --version
           xvfb-run -a bash packaging/smoke-linux.sh
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/check-updates.py /usr/bin/sigil-editor dist --gui
           xvfb-run -a /usr/bin/python3 scripts/x11-history.py /usr/bin/sigil-editor
           xvfb-run -a bash scripts/ui-smoke.sh /usr/bin/sigil-editor
           xvfb-run -a -s '-screen 0 1400x900x24' /usr/bin/python3 scripts/x11-panes.py /usr/bin/sigil-editor
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-explorer.py /usr/bin/sigil-editor
+          dbus-run-session -- xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-appmenu.py /usr/bin/sigil-editor
           # The EXIT trap removes SIGIL, so all installed probes belong in this step.
-          for test in rectangle diagnostics extension browser conflicts; do
+          for test in snippets rectangle diagnostics extension browser conflicts terminal grammars profile; do
             xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 "scripts/x11-$test.py" /usr/bin/sigil-editor
           done
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-accessibility.py /usr/bin/sigil-editor --document
+          xvfb-run -a -s '-noreset -screen 0 2000x1300x24' /usr/bin/python3 scripts/x11-drop.py /usr/bin/sigil-editor --scale 1.5
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-workflow.py /usr/bin/sigil-editor --modal
+          # Disable the Vulkan loader for this launch only. Require a real GL desktop after the retry.
+          VK_DRIVER_FILES=/nonexistent/sigil-test.json VK_ICD_FILENAMES=/nonexistent/sigil-test.json LIBGL_ALWAYS_SOFTWARE=1 SIGIL_RENDER_INFO=1 \
+            xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-workflow.py /usr/bin/sigil-editor > fallback.log 2>&1 || { cat fallback.log; exit 1; }
+          grep -F 'Retrying with OpenGL' fallback.log
+          grep -F 'backend: Gl' fallback.log
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/desktop-bench.py --bin /usr/bin/sigil-editor --idle 5 --runs 5
+          xvfb-run -a -s '-noreset -screen 0 1400x900x24' /usr/bin/python3 scripts/x11-launch.py --bin /usr/bin/sigil-editor --runs 5
       - name: Windows install and uninstall smoke test
         if: runner.os == 'Windows'
         shell: pwsh
@@ -158,6 +174,7 @@ jobs:
             }
             if ($editor.MainWindowHandle -eq 0 -or !$editor.Responding) { throw 'No responsive SIGIL window' }
             if (!$active -or !$active.EndsWith('sigil example.rs')) { throw 'Installed app did not open source file' }
+            & ./packaging/check-windows-menu.ps1 -Window $editor.MainWindowHandle -Sample $sample
             Write-Output "Installed application opened window $($editor.MainWindowTitle)"
           } finally {
             if (!$editor.HasExited) {

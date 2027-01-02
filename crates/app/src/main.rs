@@ -1,4 +1,5 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod accessible;
 mod automation;
 mod brand;
 mod canvas;
@@ -6,11 +7,17 @@ mod commands;
 mod config;
 mod conflicts;
 mod diagnostics;
+mod files;
 mod interface;
 mod keys;
+#[cfg(target_os = "linux")]
+mod linux_gpu;
+mod local_search;
+mod native_menu;
 mod panes;
 mod picker;
 mod storage;
+mod updates;
 use brand::{NAME, VERSION};
 use config::Settings;
 use editor_buffer::{Buffer, Selection};
@@ -45,6 +52,8 @@ struct Prompt {
     subject: PathBuf,
 }
 struct App {
+    native_menu: native_menu::NativeMenu,
+    updates: updates::Updates,
     cfg: Settings,
     keys: keys::Keys,
     renderer: Option<canvas::Renderer>,
@@ -94,6 +103,8 @@ struct App {
 impl App {
     fn new(ctx: &Context, args: Vec<PathBuf>, fresh: bool) -> Self {
         let mut app = Self {
+            native_menu: Default::default(),
+            updates: Default::default(),
             cfg: Default::default(),
             keys: Default::default(),
             renderer: None,
@@ -158,7 +169,8 @@ impl App {
         self.toast = s.into();
         self.until = Instant::now() + Duration::from_secs(6)
     }
-    fn apply(&mut self, s: Settings) {
+    fn apply(&mut self, mut s: Settings) {
+        s.profile_theme = self.cfg.profile_theme.take();
         self.keys.reset(&s.mode);
         self.diagnostics.days = s.log_days;
         if s.keys.keys().any(|k| k.starts_with("Extension / ")) {
@@ -242,12 +254,17 @@ impl App {
                     path,
                     revision,
                     text,
+                    stops,
                 } => {
                     if let Some(t) = self.tabs.iter_mut().find(|t| {
                         t.path.as_ref() == Some(&path) && t.buf.id() == revision && t.page.is_none()
                     }) {
                         t.buf.select_all();
                         t.buf.insert(&text);
+                        if !stops.is_empty() && self.keys.mode != keys::Mode::Standard {
+                            self.keys.mode = keys::Mode::Insert;
+                        }
+                        t.view.start_fields(&mut t.buf, stops);
                         t.focus()
                     } else {
                         self.notice("Source changed. Request the edit again.")
@@ -287,6 +304,7 @@ impl eframe::App for App {
         let focused = ctx.input(|i| i.focused);
         if focused && !self.loaded_focus && self.ready {
             self.reload_config();
+            self.profile_event("focus", None);
             if let Some(t) = self.tabs.get(self.current)
                 && t.path.is_some()
                 && t.page.is_none()
@@ -313,14 +331,23 @@ impl eframe::App for App {
             }
         }
         self.loaded_focus = focused;
-        if self.modal.kind.is_empty() && !self.settings && !self.help {
+        self.dispatch_menu(ctx);
+        if self.modal.kind.is_empty() && !self.settings && !self.help && !self.updates.open {
             self.shortcuts(ctx)
         }
         self.validate_language(ctx);
         self.layout(ctx);
         if !self.keys.command.is_empty() {
             let cmd = std::mem::take(&mut self.keys.command);
-            self.ask(&cmd)
+            if cmd == "Find previous" {
+                self.local_query("Find previous", &self.keys.search.clone());
+            } else if cmd == "Find next" {
+                self.local_query("Find", &self.keys.search.clone());
+            } else if matches!(cmd.as_str(), "Expand syntax selection" | "Back" | "Forward") {
+                self.command(&cmd, ctx);
+            } else {
+                self.ask(&cmd)
+            }
         }
         self.maintain(ctx);
         if self.quit {
@@ -328,13 +355,41 @@ impl eframe::App for App {
         }
     }
     fn on_exit(&mut self) {
+        self.native_menu = Default::default();
+        self.updates.cancel();
         self.cancel.store(true, Ordering::Release)
     }
 }
 fn main() {
+    if let Some(result) = updates::cli() {
+        if let Err(e) = result {
+            eprintln!("Update failed · {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if let Some(result) = editor_language::installed::cli(std::env::args_os().skip(1)) {
+        if let Err(message) = result {
+            eprintln!("Grammar error: {message}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let mut args = vec![];
     let mut fresh = false;
-    for arg in std::env::args_os().skip(1) {
+    let cli = std::env::args_os().skip(1);
+    #[cfg(target_os = "linux")]
+    let mut cli = cli.peekable();
+    #[cfg(target_os = "linux")]
+    let renderer = linux_gpu::Startup::select(
+        cli.peek().map(|s| s.as_os_str()),
+        std::env::var_os("WGPU_BACKEND").as_deref(),
+    );
+    #[cfg(target_os = "linux")]
+    if renderer == linux_gpu::Startup::ForcedGl {
+        cli.next();
+    }
+    for arg in cli {
         if arg == "--version" {
             println!("{NAME} {VERSION}");
             return;
@@ -353,6 +408,8 @@ fn main() {
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
+    #[cfg(target_os = "linux")]
+    let options = renderer.options(options);
     if let Err(e) = eframe::run_native(
         NAME,
         options,
@@ -362,9 +419,13 @@ fn main() {
             {
                 eprintln!("{:?}", state.adapter.get_info())
             }
-            Ok(Box::new(App::new(&cc.egui_ctx, args, fresh)))
+            let mut app = App::new(&cc.egui_ctx, args, fresh);
+            app.install_menu(cc);
+            Ok(Box::new(app))
         }),
     ) {
+        #[cfg(target_os = "linux")]
+        renderer.retry(&e);
         let error = format!(
             "{NAME} could not start its native renderer. Check the display connection and graphics driver. {e}"
         );

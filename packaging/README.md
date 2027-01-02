@@ -12,4 +12,22 @@ The native workflow uploads short-lived build artifacts. Only the owner on main 
 
 After publishing, use `python3 scripts/verify-release.py vX.Y.Z --pin` with the exact release tag to download and check each public asset. Add `--reuse` to revalidate cached downloads instead of fetching matching bytes again. Review and commit the generated `website/releases.js` manifest. The published downloads workflow checks the manifest, starts the DEB in a Wayland session, exercises editing and sparse-file navigation on X11, checks the RPM in a disposable Fedora container, and runs file drop, Git conflict and AT-SPI control tests against the installed DEB. Windows checks cover per-user setup and the portable archive. The keyboard step reports a block if the hosted ARM desktop stays on the initial welcome screen. Each Mac runner copies the app from the DMG, detaches the disk image and opens a source file. A failed check requires investigation before advertising support.
 
-The checksums detect accidental corruption. They are not signed update manifests. No automatic update or rollback mechanism is implied.
+## Signed update feeds in dev.8
+
+SIGIL starts with manual checks disabled. No production feed key ships in this branch. Existing releases lack the signed manifest. The following procedure is for publishers who control an Ed25519 key and their own release channel.
+
+1. Build and test each platform package. Confirm the checksums and the source commit. Place the AppImages, setup executables, DMGs and matching SHA256SUMS files together.
+2. On the trusted signing machine, use OpenSSL 3 and Python 3.11+ to run `python3 packaging/sign-update.py dist --key /secure/location/publisher.pem --days 30`. Keep the private key outside the project and package folders. The script verifies each checksum, signs the exact JSON bytes and writes `sigil-update-v1.txt` without replacing an existing file.
+3. Deliver the manifest and installers together. Give users the printed public key through a separate authenticated channel. Never accept a key solely because it was supplied alongside a download.
+4. In SIGIL, choose **File → Updates → Edit updates.toml**. Enter the 64 hexadecimal characters in `public_key`. Set `source` to an absolute local directory, `github:stable` for the official latest stable release, or `github:vVERSION` for an explicit official release tag. The official channels require a future signed release. Set `previews = true` only for trusted local or explicitly tagged prereleases.
+5. Save, reopen Updates and check the displayed source and key. **Check now** loads the manifest. Choose the separate copy or download action to verify a package in the profile's downloads folder. The equivalent commands are `sigil-editor --check-update` and `sigil-editor --stage-update`. Existing files are checked, never overwritten.
+
+On Linux, when launched from an AppImage, SIGIL can replace that image after confirmation. It backs up the previous executable in the profile's rollback directory and verifies the replacement before an atomic rename. Save, quit and launch the same path to switch versions. To restore the preceding executable, use **Roll back AppImage** and confirm. If the new image fails to open, the file named for its SHA-256 with a `.previous` suffix in the rollback directory contains the old file's digest. Verify the corresponding backup with `sha256sum` before using it. Protect this directory and keep independent backups.
+
+Windows and macOS stage verified installers for manual installation. Their OS signing and removal procedures still apply. Use the distribution package manager for DEB and RPM replacements. No application silently changes installed system packages.
+
+Run `cargo test --locked -p editor-updates`. On Linux, `python3 scripts/check-updates.py target/release/sigil-editor dist` creates a disposable test key and exercises a real package against the release binary. Add `--gui` on a fresh X11 display with xdotool and the default font scale.
+
+### Reproduce an AppImage update and recovery
+
+Use a dedicated 1400×900 X11 display, two locally built SIGIL checkouts with different versions, Python 3.11+, python-xlib, xdotool and OpenSSL. Both builds must support the update panel. Keep the two package sets separate. In the older checkout run `python3 scripts/x11-update-rollback.py dist /absolute/path/to/newer/checkout`. The newer checkout must contain its own dist. The test signs a temporary feed, launches copies in extraction mode, drives both confirmation dialogs, compares hashes and rechecks versions after relaunch. It never updates the original files.

@@ -57,6 +57,7 @@ impl Row {
 }
 
 pub(crate) struct Patch {
+    pub stops: crate::snippets::Stops,
     pub doc: Doc,
     pub preview: String,
     pub text: String,
@@ -67,6 +68,7 @@ pub(crate) struct View {
     pub ready: bool,
     pub closed: bool,
     pub started: bool,
+    pub progress: crate::progress::Progress,
     pub waiting: usize,
     pub error: String,
     pub caps: Arc<Value>,
@@ -114,6 +116,8 @@ pub(crate) fn clip(s: &str, limit: usize) -> String {
 
 pub(crate) enum Command {
     Sync(Doc),
+    CancelWork(Value),
+    File(crate::FileChange, bool),
     Request(&'static str, Value, Doc),
     Cancel,
 }
@@ -221,6 +225,7 @@ pub(crate) struct Worker {
     pub opened: bool,
     pub roots: Vec<PathBuf>,
     pub pending: BTreeMap<u64, Pending>,
+    pub subscriptions: crate::operations::Subscriptions,
     pub dap: crate::dap::Debug,
     pub diagnostics: Vec<Value>,
     pub targets: Vec<Value>,
@@ -257,6 +262,7 @@ impl Worker {
             version: 0,
             opened: false,
             pending: BTreeMap::new(),
+            subscriptions: Default::default(),
             dap: Default::default(),
             diagnostics: vec![],
             targets: vec![],
@@ -344,6 +350,8 @@ impl Worker {
                 }
             }
             Command::Cancel => self.cancel()?,
+            Command::CancelWork(token) => self.cancel_work(token)?,
+            Command::File(change, directory) => self.file_change(change, directory)?,
             Command::Request(name, params, doc) => {
                 if !self.view.ready {
                     return Err("Wait for initialization".into());

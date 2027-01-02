@@ -25,6 +25,9 @@ pub struct Workbench {
 }
 
 impl Workbench {
+    pub fn terminal_focused(&self, ctx: &egui::Context) -> bool {
+        self.terminals.focused(ctx)
+    }
     /// Selected unmerged path, only while displaying its three Git index stages.
     pub fn merge_path(&self) -> Option<PathBuf> {
         self.git.merge_path()

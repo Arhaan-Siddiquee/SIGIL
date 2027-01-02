@@ -132,6 +132,21 @@ impl Services {
         }
     }
 
+    pub fn file_change(&mut self, change: crate::FileChange, directory: bool) {
+        for session in &self.sessions {
+            if session.panel == Panel::Language
+                && session.view.ready
+                && !session.view.closed
+                && let Err(e) = session.send(Command::File(change.clone(), directory))
+            {
+                self.error = format!(
+                    "{} missed a file event · {e}. Restart the language server to rescan.",
+                    session.name
+                );
+            }
+        }
+    }
+
     pub fn saved(&mut self, path: &Path) {
         for session in &self.sessions {
             if session.panel == Panel::Language
@@ -301,6 +316,33 @@ impl Services {
                     remove = Some(active);
                 }
             });
+            if !v.closed {
+                for (index, task) in v.progress.active().enumerate() {
+                    ui.push_id(("server-work", index), |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.strong(&task.title);
+                            if let Some(p) = task.percentage {
+                                ui.add(
+                                    egui::ProgressBar::new(f32::from(p) / 100.)
+                                        .desired_width(84.)
+                                        .show_percentage(),
+                                );
+                            }
+                            if !task.message.is_empty() {
+                                ui.label(&task.message);
+                            }
+                            if task.cancelling {
+                                ui.weak("Cancellation requested");
+                            } else if task.cancellable
+                                && ui.small_button("Cancel task").clicked()
+                                && let Err(e) = s.send(Command::CancelWork(task.token.clone()))
+                            {
+                                self.error = e;
+                            }
+                        })
+                    });
+                }
+            }
             if !v.error.is_empty() {
                 ui.colored_label(ui.visuals().error_fg_color, &v.error);
             }
@@ -394,6 +436,7 @@ impl Services {
                             path: doc.path.clone(),
                             revision: doc.revision,
                             text: p.text.clone(),
+                            stops: p.stops.clone(),
                         });
                         self.proposal = None;
                     }

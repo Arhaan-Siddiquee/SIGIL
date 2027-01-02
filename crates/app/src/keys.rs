@@ -1,7 +1,11 @@
+mod objects;
+mod visual;
 use crate::config::Settings;
 use editor_buffer::{Buffer, Selection as Sel};
 use egui::{Event, Key, Modifiers};
+use objects::Seek;
 use std::collections::HashMap;
+use visual::{Visual, is_visual};
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub enum Mode {
@@ -22,6 +26,11 @@ pub struct Keys {
     pub command: String,
     count: usize,
     operator: char,
+    op_count: usize,
+    seek: Option<Seek>,
+    visual: Option<Visual>,
+    pub jump_from: Option<usize>,
+    last_macro: Option<char>,
     prefix: char,
     register: char,
     registers: HashMap<char, Vec<String>>,
@@ -141,33 +150,84 @@ pub fn next_occurrence(b: &mut Buffer) {
         b.set_selections(ss);
     }
 }
-pub fn select_regex(b: &mut Buffer, pat: &str, filter: bool) -> Result<(), String> {
+#[cfg(test)]
+fn select_regex(b: &mut Buffer, pat: &str, action: &str) -> Result<(), String> {
+    let selections = regex_ranges(
+        &b.snapshot(),
+        &b.selections,
+        pat,
+        action,
+        &std::sync::atomic::AtomicBool::new(false),
+    )?;
+    b.set_selections(selections);
+    Ok(())
+}
+pub fn regex_ranges(
+    b: &editor_buffer::Snapshot,
+    current: &[Sel],
+    pat: &str,
+    action: &str,
+    cancel: &std::sync::atomic::AtomicBool,
+) -> Result<Vec<Sel>, String> {
+    let check = || {
+        if cancel.load(std::sync::atomic::Ordering::Acquire) {
+            Err("Search cancelled")
+        } else {
+            Ok(())
+        }
+    };
     let regex = regex::Regex::new(pat).map_err(|e| e.to_string())?;
     let mut selections = Vec::new();
-    for s in &b.selections {
+    for s in current {
+        check()?;
         let v = b.rope().slice(s.range()).to_string();
-        if filter {
-            if regex.is_match(&v) {
-                selections.push(*s)
-            }
-        } else {
-            let base = b.rope().char_to_byte(s.start());
-            for m in regex.find_iter(&v) {
-                if selections.len() >= 10000 {
-                    return Err("Select fewer than 10,000 matches".into());
+        match action {
+            "Filter selections" | "Exclude selections" => {
+                if regex.is_match(&v) == (action == "Filter selections") {
+                    selections.push(*s);
                 }
-                selections.push(Sel {
-                    anchor: b.rope().byte_to_char(base + m.start()),
-                    head: b.rope().byte_to_char(base + m.end()),
-                });
             }
+            "Select regex" | "Split selections" => {
+                let split = action == "Split selections";
+                let base = b.rope().char_to_byte(s.start());
+                let mut add = |a, z| -> Result<(), String> {
+                    if a == z && split {
+                        return Ok(());
+                    }
+                    if selections.len() >= 10_000 {
+                        return Err("Select at most 10,000 matches".into());
+                    }
+                    let mut part = Sel {
+                        anchor: b.rope().byte_to_char(base + a),
+                        head: b.rope().byte_to_char(base + z),
+                    };
+                    if s.anchor > s.head {
+                        std::mem::swap(&mut part.anchor, &mut part.head);
+                    }
+                    selections.push(part);
+                    Ok(())
+                };
+                let mut last = 0;
+                for m in regex.find_iter(&v) {
+                    check()?;
+                    if split {
+                        add(last, m.start())?;
+                    } else {
+                        add(m.start(), m.end())?;
+                    }
+                    last = m.end();
+                }
+                if split {
+                    add(last, v.len())?;
+                }
+            }
+            _ => return Err("Unknown selection command".into()),
         }
     }
     if selections.is_empty() {
         return Err("No matching selection".into());
     }
-    b.set_selections(selections);
-    Ok(())
+    Ok(selections)
 }
 pub fn comment(b: &mut Buffer, leader: &str) {
     let mut lines = std::collections::BTreeSet::new();
@@ -208,6 +268,10 @@ impl Keys {
             _ => Mode::Standard,
         };
         self.select_insert = mode == "Select";
+        self.visual = None;
+        self.record = None;
+        self.register = '"';
+        self.seek = None;
         self.clear();
         self.ime.clear();
     }
@@ -215,17 +279,110 @@ impl Keys {
         self.operator = '\0';
         self.prefix = '\0';
         self.count = 0;
+        self.op_count = 0;
         self.sequence.clear();
         self.mapping.clear()
     }
     pub fn label(&self) -> String {
         format!("{:?} {}{}", self.mode, self.sequence, self.mapping)
     }
+    fn corners(&self, b: &Buffer) -> Vec<Sel> {
+        self.visual
+            .as_ref()
+            .filter(|_| is_visual(self.mode))
+            .and_then(|v| v.corners(b))
+            .unwrap_or_else(|| b.selections.iter().map(|s| Sel::caret(s.head)).collect())
+    }
+    fn visual_mode(&mut self, b: &mut Buffer, mode: Mode, tabs: usize) {
+        let mut corners = self.corners(b);
+        if self.mode == mode {
+            self.mode = Mode::Normal;
+            self.visual = None;
+            b.set_selections(corners.iter().map(|s| Sel::caret(s.head)).collect());
+        } else {
+            if mode == Mode::Block {
+                corners.truncate(1);
+            }
+            self.mode = mode;
+            self.visual = Some(Visual::show(b, mode, corners, tabs));
+        }
+    }
+    fn apply_motion(&mut self, b: &mut Buffer, targets: Vec<Sel>, cfg: &Settings) {
+        if is_visual(self.mode) {
+            self.visual = Some(Visual::show(b, self.mode, targets, cfg.tabs));
+        } else if self.operator != '\0' {
+            b.set_selections(targets);
+            self.operate(b, self.operator);
+        } else if self.mode == Mode::Select {
+            b.set_selections(
+                targets
+                    .into_iter()
+                    .map(|mut s| {
+                        if s.is_empty() {
+                            s.head = b.next_grapheme(s.head);
+                        }
+                        s
+                    })
+                    .collect(),
+            );
+        } else {
+            b.set_selections(targets.iter().map(|s| Sel::caret(s.head)).collect());
+        }
+        self.clear();
+    }
+    fn seek_char(
+        &mut self,
+        b: &mut Buffer,
+        seek: Seek,
+        count: usize,
+        repeat: bool,
+        cfg: &Settings,
+    ) {
+        let mut targets = self.corners(b);
+        for s in &mut targets {
+            let Some(pos) = seek.destination(b, s.head, count, repeat) else {
+                self.clear();
+                return;
+            };
+            s.head = if seek.forward && (self.operator != '\0' || self.mode == Mode::Select) {
+                b.next_grapheme(pos)
+            } else {
+                pos
+            };
+        }
+        self.apply_motion(b, targets, cfg);
+    }
     fn operate(&mut self, b: &mut Buffer, op: char) {
         if matches!(op, 'y' | 'd' | 'c') {
             let text = b.selection_texts();
-            self.registers.insert(self.register, text.clone());
-            self.registers.insert('"', text);
+            if self.register != '_' {
+                if op == 'y' {
+                    self.registers.insert('0', text.clone());
+                } else {
+                    for i in (2..=9).rev() {
+                        if let Some(previous) = self.registers.remove(&char::from(b'0' + i - 1)) {
+                            self.registers.insert(char::from(b'0' + i), previous);
+                        }
+                    }
+                    self.registers.insert('1', text.clone());
+                }
+                if self.register.is_ascii_uppercase() {
+                    let slot = self
+                        .registers
+                        .entry(self.register.to_ascii_lowercase())
+                        .or_default();
+                    if slot.len() == text.len() {
+                        for (x, y) in slot.iter_mut().zip(&text) {
+                            x.push_str(y);
+                        }
+                    } else {
+                        slot.extend(text.iter().cloned());
+                    }
+                } else if self.register != '\0' && self.register != '"' {
+                    self.registers.insert(self.register, text.clone());
+                }
+                self.registers.insert('"', text);
+            }
             self.register = '"';
         }
         match op {
@@ -241,11 +398,16 @@ impl Keys {
                 }
             }
             'p' => {
-                if let Some(v) = self
-                    .registers
-                    .get(&self.register)
-                    .or_else(|| self.registers.get(&'"'))
-                {
+                let name = match std::mem::replace(&mut self.register, '"') {
+                    '\0' => '"',
+                    c => c.to_ascii_lowercase(),
+                };
+                let index = (self.mode == Mode::Select && name == '#').then(|| {
+                    (1..=b.selections.len())
+                        .map(|n| n.to_string())
+                        .collect::<Vec<_>>()
+                });
+                if let Some(v) = index.as_ref().or_else(|| self.registers.get(&name)) {
                     if v.len() == b.selections.len() {
                         b.replace_selections(v);
                     } else {
@@ -256,7 +418,8 @@ impl Keys {
             }
             _ => (),
         }
-        if matches!(self.mode, Mode::Visual | Mode::Line | Mode::Block) {
+        self.visual = None;
+        if is_visual(self.mode) {
             self.mode = Mode::Normal
         }
         if op != 'y' {
@@ -289,8 +452,10 @@ impl Keys {
                 Mode::Normal
             }
         }
+        self.register = '"';
+        self.visual = None;
         self.clear();
-        b.set_selections(vec![Sel::caret(b.primary().head)]);
+        b.set_selections(b.selections.iter().map(|s| Sel::caret(s.head)).collect());
     }
     fn modal(&mut self, b: &mut Buffer, c: char, cfg: &Settings, replay: bool) {
         if !replay {
@@ -317,6 +482,13 @@ impl Keys {
         }
         self.sequence.push(c);
         let prefix = std::mem::take(&mut self.prefix);
+        let n = (self.op_count.max(1) * self.count.max(1)).min(10_000);
+        if matches!(prefix, 'f' | 'F' | 't' | 'T') {
+            let seek = Seek::new(prefix, c);
+            self.seek = Some(seek);
+            self.seek_char(b, seek, n, false, cfg);
+            return;
+        }
         if prefix != '\0' && prefix != 'g' && prefix != 'i' && prefix != 'a' {
             match prefix {
                 '"' => self.register = c,
@@ -325,6 +497,7 @@ impl Keys {
                 }
                 '\'' => {
                     if let Some(&p) = self.marks.get(&c) {
+                        self.jump_from = Some(b.primary().head);
                         b.set_selections(vec![Sel::caret(p)])
                     }
                 }
@@ -333,8 +506,16 @@ impl Keys {
                     self.macros.insert(c, String::new());
                 }
                 '@' if !replay => {
-                    if let Some(seq) = self.macros.get(&c).cloned() {
-                        self.replay(b, &seq, cfg)
+                    let name = if c == '@' { self.last_macro } else { Some(c) };
+                    if let Some(reg) = name
+                        && let Some(seq) = self.macros.get(&reg).cloned()
+                    {
+                        self.last_macro = Some(reg);
+                        if seq.len().saturating_mul(n) <= 16384 {
+                            for _ in 0..n {
+                                self.replay(b, &seq, cfg);
+                            }
+                        }
                     }
                 }
                 'r' => {
@@ -364,28 +545,37 @@ impl Keys {
             self.count = (self.count * 10 + c as usize - 48).min(10000);
             return;
         }
-        let n = self.count.max(1);
         let select = self.mode == Mode::Select;
-        if self.operator != '\0' && matches!(c, 'i' | 'a') {
+        if (self.operator != '\0' || self.mode == Mode::Visual)
+            && matches!(c, 'i' | 'a')
+            && prefix == '\0'
+        {
             self.prefix = c;
             return;
         }
-        if matches!(prefix, 'i' | 'a') && c == 'w' {
-            let ss = b
-                .selections
+        if matches!(prefix, 'i' | 'a') {
+            let mut budget = 1_048_576;
+            let selections = self
+                .corners(b)
                 .iter()
-                .map(|s| {
-                    let mut w = word(b, s.head);
-                    if prefix == 'a' {
-                        while w.head < b.rope().len_chars() && b.rope().char(w.head) == ' ' {
-                            w.head += 1
-                        }
-                    }
-                    w
-                })
-                .collect();
-            b.set_selections(ss);
-            self.operate(b, self.operator);
+                .map(|s| objects::object(b, s.head, c, prefix == 'a', n, &mut budget))
+                .collect::<Option<Vec<_>>>();
+            if let Some(ss) = selections {
+                b.set_selections(ss);
+                if self.operator != '\0' {
+                    self.operate(b, self.operator);
+                }
+            }
+            self.clear();
+            return;
+        }
+        // An invalid operator suffix must not fall through and execute a different edit.
+        if self.operator != '\0' && c != self.operator && !"hjklweb0$GgfFtT;,".contains(c) {
+            self.clear();
+            return;
+        }
+        if prefix == 'g' && c != 'g' {
+            self.clear();
             return;
         }
         match c {
@@ -414,11 +604,28 @@ impl Keys {
                 }
                 self.mode = Mode::Insert
             }
-            'v' => self.mode = Mode::Visual,
-            'V' => {
-                let s = line(b, b.primary());
-                b.set_selections(vec![s]);
-                self.mode = Mode::Line
+            'v' | 'V' if !select => self.visual_mode(
+                b,
+                if c == 'v' { Mode::Visual } else { Mode::Line },
+                cfg.tabs,
+            ),
+            'v' if select => b.set_selections(
+                b.selections
+                    .iter()
+                    .map(|s| Sel {
+                        anchor: s.head,
+                        head: s.anchor,
+                    })
+                    .collect(),
+            ),
+            'f' | 'F' | 't' | 'T' => {
+                self.prefix = c;
+                return;
+            }
+            ';' | ',' if !select => {
+                if let Some(q) = self.seek {
+                    self.seek_char(b, if c == ',' { q.reverse() } else { q }, n, true, cfg);
+                }
             }
             'R' => self.mode = Mode::Replace,
             'q' | '@' | '"' | '\'' | 'm' | 'r' => {
@@ -431,6 +638,8 @@ impl Keys {
             }
             'd' | 'c' | 'y' if self.mode == Mode::Normal && self.operator == '\0' => {
                 self.operator = c;
+                self.op_count = self.count;
+                self.count = 0;
                 return;
             }
             'd' | 'c' | 'y' | 'p' => {
@@ -458,6 +667,7 @@ impl Keys {
                 let ss = b.selections.iter().map(|s| line(b, *s)).collect();
                 b.set_selections(ss)
             }
+            'x' if is_visual(self.mode) => self.operate(b, 'd'),
             'x' => {
                 let ss = b
                     .selections
@@ -470,68 +680,52 @@ impl Keys {
                 b.set_selections(ss);
                 self.operate(b, 'd')
             }
+            'S' if select => self.command = "Split selections".into(),
+            'J' if select => self.command = "Exclude selections".into(),
+            'E' if select => self.command = "Expand syntax selection".into(),
             's' if select => self.command = "Select regex".into(),
             'K' if select => self.command = "Filter selections".into(),
             '%' if select => b.select_all(),
             ',' if select => b.set_selections(vec![b.primary()]),
-            ')' if select => {
+            ')' | '(' if select => {
                 let mut ss = b.selections.clone();
-                ss.rotate_left(1);
+                let steps = n % ss.len();
+                if c == ')' {
+                    ss.rotate_left(steps);
+                } else {
+                    ss.rotate_right(steps);
+                }
                 b.set_selections(ss)
             }
             '|' => self.command = "Pipe".into(),
             '/' => self.command = "Find".into(),
             ':' => self.command = "Ex".into(),
             '.' if !replay => self.replay(b, &self.last.clone(), cfg),
-            'n' if !self.search.is_empty() => {
-                find(b, &self.search);
+            'n' | 'N' if !self.search.is_empty() => {
+                self.command = if c == 'n' {
+                    "Find next"
+                } else {
+                    "Find previous"
+                }
+                .into();
             }
             'h' | 'j' | 'k' | 'l' | 'e' | 'w' | 'b' | '0' | '$' | 'G' | 'g' => {
-                let ss = b
-                    .selections
-                    .iter()
-                    .map(|s| {
-                        let anchor = if matches!(self.mode, Mode::Line | Mode::Visual | Mode::Block)
-                        {
-                            s.anchor
-                        } else {
-                            s.head
-                        };
-                        let pos = if self.mode == Mode::Line && s.head > s.anchor {
-                            s.head.saturating_sub(1)
-                        } else {
-                            s.head
-                        };
-                        let head = motion(b, pos, c, n);
-                        let mut q = Sel { anchor, head };
-                        if self.mode == Mode::Line {
-                            q = line(b, q)
-                        } else if self.mode == Mode::Normal && self.operator == '\0' {
-                            q.anchor = head
-                        } else if select && q.is_empty() {
-                            q.head = b.next_grapheme(head)
-                        }
-                        q
-                    })
-                    .collect::<Vec<_>>();
-                if self.mode == Mode::Block {
-                    let s = ss[0];
-                    let r = b.rope();
-                    let a = r.char_to_line(s.anchor);
-                    let z = r.char_to_line(s.head);
-                    b.select_rectangle(
-                        a,
-                        s.anchor - r.line_to_char(a),
-                        z,
-                        s.head - r.line_to_char(z),
-                        cfg.tabs,
-                    )
-                } else {
-                    b.set_selections(ss)
+                let mut ss = self.corners(b);
+                let large = matches!(c, 'g' | 'G');
+                if large {
+                    self.jump_from = Some(b.primary().head);
                 }
-                if self.operator != '\0' {
-                    self.operate(b, self.operator)
+                for s in &mut ss {
+                    s.head = if large && self.count > 0 {
+                        b.rope().line_to_char((n - 1).min(b.rope().len_lines() - 1))
+                    } else {
+                        motion(b, s.head, c, n)
+                    };
+                    if self.operator != '\0' && matches!(c, 'j' | 'k' | 'g' | 'G') {
+                        *s = line(b, *s);
+                    }
                 }
+                self.apply_motion(b, ss, cfg);
             }
             _ => (),
         }
@@ -591,6 +785,10 @@ impl Keys {
     pub fn input(&mut self, b: &mut Buffer, e: Event, cfg: &Settings, ctx: &egui::Context) {
         match e {
             Event::Text(t) => self.text(b, &t, cfg),
+            Event::Paste(_) if self.mode == Mode::Normal => {
+                self.visual_mode(b, Mode::Block, cfg.tabs)
+            }
+            Event::Paste(_) if self.mode == Mode::Block => (),
             Event::Paste(t) => b.insert(&t),
             Event::Copy | Event::Cut => {
                 if b.selections.iter().all(|s| s.is_empty()) {
@@ -618,6 +816,12 @@ impl Keys {
     }
     fn key(&mut self, b: &mut Buffer, k: Key, m: Modifiers, cfg: &Settings) {
         use Key::*;
+        if k == Q && m.ctrl && !m.alt && !m.shift && matches!(self.mode, Mode::Normal | Mode::Block)
+        {
+            self.visual_mode(b, Mode::Block, cfg.tabs);
+            self.clear();
+            return;
+        }
         if m.command {
             match k {
                 A => b.select_all(),
@@ -640,7 +844,9 @@ impl Keys {
                     };
                     comment(b, leader)
                 }
-                V if self.mode == Mode::Normal => self.mode = Mode::Block,
+                V if self.mode == Mode::Normal => self.visual_mode(b, Mode::Block, cfg.tabs),
+                O if self.mode == Mode::Normal => self.command = "Back".into(),
+                I if self.mode == Mode::Normal => self.command = "Forward".into(),
                 _ => (),
             }
         }
@@ -731,25 +937,6 @@ impl Keys {
         }
     }
 }
-pub fn find(b: &mut Buffer, needle: &str) -> bool {
-    if needle.is_empty() {
-        return false;
-    }
-    let text = b.rope().to_string();
-    let p = b.rope().char_to_byte(b.primary().end());
-    let Some(byte) = text[p..]
-        .find(needle)
-        .map(|x| x + p)
-        .or_else(|| text.find(needle))
-    else {
-        return false;
-    };
-    b.set_selections(vec![Sel {
-        anchor: b.rope().byte_to_char(byte),
-        head: b.rope().byte_to_char(byte + needle.len()),
-    }]);
-    true
-}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -778,8 +965,11 @@ mod tests {
     fn select() {
         let mut b = Buffer::new("a3 b4");
         b.select_all();
-        select_regex(&mut b, r"\d", false).unwrap();
+        select_regex(&mut b, r"\d", "Select regex").unwrap();
         b.insert("x");
         assert_eq!(b.rope().to_string(), "ax bx");
     }
 }
+
+#[cfg(test)]
+mod compat;

@@ -1,4 +1,5 @@
 //! Only visible rows are shaped. Texture keys include syntax, DPI and theme.
+mod fields;
 use crate::{
     config::{Colors, Settings, hex},
     keys::{self, Keys, Mode},
@@ -179,6 +180,8 @@ impl Renderer {
 }
 #[derive(Default)]
 pub struct View {
+    fields: Option<fields::Fields>,
+    access: crate::accessible::Access,
     pub top: usize,
     pub horizontal: usize,
     scroll: f32,
@@ -210,7 +213,15 @@ impl View {
         );
         let response = response.on_hover_cursor(CursorIcon::Text);
         response.widget_info(|| WidgetInfo::labeled(WidgetType::TextEdit, true, "Source editor"));
-        let active = response.clicked() || response.drag_started();
+        let before_access = b.primary();
+        let accessible = self.access.begin(&ctx, response.id, b, interact);
+        let selected = before_access != b.primary();
+        self.follow |= selected;
+        let mut geometry = Vec::new();
+        if selected || response.clicked() || response.drag_started() {
+            self.fields = None;
+        }
+        let active = selected || response.clicked() || response.drag_started();
         if active || (self.focus && interact) {
             response.request_focus();
             self.focus = false
@@ -249,7 +260,11 @@ impl View {
                             }
                     )
                 {
+                    if editable && self.field_key(b, &e) {
+                        continue;
+                    }
                     keys.input(b, e, cfg, &ctx);
+                    self.after_input(b);
                 }
             }
             if before.0 != b.id() {
@@ -417,6 +432,9 @@ impl View {
                     cfg,
                 );
                 let at = pos2(x0, y);
+                if accessible {
+                    geometry.push(crate::accessible::Geometry::new(range.start, at, h, &row.x));
+                }
                 let tp = p.with_clip_rect(
                     Rect::from_min_max(at, pos2(map.left(), y + h)).intersect(area),
                 );
@@ -557,6 +575,9 @@ impl View {
                 }
             }
         });
+        if accessible {
+            self.access.publish(ui, response.id, b, editable, &geometry);
+        }
         active
     }
 }

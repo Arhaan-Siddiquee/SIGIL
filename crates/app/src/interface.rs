@@ -115,68 +115,17 @@ impl App {
                         ui.add_space(4.);
                         ui.label(RichText::new("S I G I L").size(13.).strong().color(c.text));
                         ui.add_space(8.);
-                        for (title, items) in [
-                            (
-                                "File",
-                                &[
-                                    "New",
-                                    "Open path",
-                                    "Open folder",
-                                    "Save",
-                                    "Save as",
-                                    "Close",
-                                    "New window",
-                                    "Restore",
-                                    "Workspace trust",
-                                ][..],
-                            ),
-                            (
-                                "Edit",
-                                &[
-                                    "Find",
-                                    "Search",
-                                    "Go to line",
-                                    "Duplicate lines",
-                                    "Delete lines",
-                                    "Select regex",
-                                    "Pipe",
-                                    "Bookmark",
-                                    "Next bookmark",
-                                    "Undo selection",
-                                    "Resolve conflicts",
-                                ],
-                            ),
-                            (
-                                "View",
-                                &[
-                                    "Quick open",
-                                    "Toggle sidebar",
-                                    "Split",
-                                    "Split right",
-                                    "Split down",
-                                    "Next pane",
-                                    "Previous pane",
-                                    "Close pane",
-                                    "Focus mode",
-                                    "Wrap",
-                                    "Relative numbers",
-                                    "Minimap",
-                                    "Zen",
-                                    "Fullscreen",
-                                    "Settings",
-                                    "Help",
-                                ],
-                            ),
-                            ("Tools", TOOLS),
-                        ] {
-                            ui.menu_button(title, |ui| {
-                                for &name in items {
-                                    if ui.button(name).clicked() {
-                                        ui.close();
-                                        self.command(name, ctx)
+                        if !self.native_menu.has_bar() {
+                            for &(title, items) in native_menu::GROUPS {
+                                ui.menu_button(title, |ui| {
+                                    for &name in items {
+                                        if ui.button(name).clicked() {
+                                            ui.close();
+                                            self.command(name, ctx)
+                                        }
                                     }
-                                }
-                            });
+                                });
+                            }
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if quiet(ui, "Settings", "Preferences  ·  Ctrl+,") {
@@ -236,6 +185,13 @@ impl App {
                         }
                         if quiet(ui, "Files", "Toggle sidebar") {
                             self.command("Toggle sidebar", ctx)
+                        }
+                        if let Some(label) = self
+                            .tabs
+                            .get(self.current)
+                            .and_then(|t| t.view.field_status(&t.buf))
+                        {
+                            ui.small(label);
                         }
                         if self.pending > 0 {
                             ui.spinner();
@@ -351,6 +307,9 @@ impl App {
         if self.settings {
             self.preferences(ctx);
             self.diagnostics_view(ctx);
+        }
+        if self.updates.open {
+            self.updates_view(ctx);
         }
         if self.help {
             self.help_view(ctx)
@@ -487,9 +446,13 @@ impl App {
         let t = &mut self.tabs[i];
         let normal = t.page.is_none();
         let lang = (normal && i == self.current).then_some(&self.lang);
-        let focus = i == self.current && self.modal.kind.is_empty() && !self.settings && !self.help;
+        let focus = i == self.current
+            && self.modal.kind.is_empty()
+            && !self.settings
+            && !self.help
+            && !self.updates.open;
         let options = self.cfg.for_file(t.path.as_deref());
-        t.view.draw(
+        let active = t.view.draw(
             ui,
             &mut t.buf,
             r,
@@ -498,7 +461,11 @@ impl App {
             &mut self.keys,
             normal,
             focus,
-        )
+        );
+        if focus && let Some(old) = self.keys.jump_from.take() {
+            t.record_jump(old);
+        }
+        active
     }
     fn dock(&mut self, ui: &mut Ui, root: &Path) {
         let tool = match self.bottom.as_str() {
@@ -981,9 +948,6 @@ impl App {
                         }
                         row.context_menu(|ui| {
                             for cmd in ["Move", "Copy", "Trash", "Reveal"] {
-                                if cmd == "Copy" && dir {
-                                    continue;
-                                }
                                 if ui
                                     .button(if cmd == "Move" { "Rename / move" } else { cmd })
                                     .clicked()
@@ -1073,6 +1037,7 @@ impl App {
             ui.set_width((ctx.content_rect().width()-75.).clamp(270.,535.));
             ui.horizontal(|ui|{ui.heading(&kind);ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if ui.button("Esc").clicked(){dismiss=true}})});
             if !self.modal.subject.as_os_str().is_empty(){ui.label(self.modal.subject.display().to_string());}
+            if kind=="Insert snippet"{ui.weak("Use ${1:name} for a field, $1 to repeat it and $0 for the final caret. Tab moves between fields.");}
             if kind=="Restore"{
                 if self.recovery.is_empty() {
                     ui.weak("No recovery snapshots.");
@@ -1184,6 +1149,9 @@ impl App {
                 });
                 ui.separator();
                 let cfg = &mut self.cfg;
+                if let Some(theme)=&cfg.profile_theme {
+                    ui.weak(format!("config.lua sets {theme} for this session. Set your default below."));
+                }
                 ui.horizontal(|ui| {
                     for name in ["Graphite", "Paper", "Contrast"] {
                         if ui

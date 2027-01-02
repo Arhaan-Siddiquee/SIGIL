@@ -373,3 +373,134 @@ fn ios_application() {
     action("Stop simulator");
     println!("Verified app launch and SwiftUI onAppear inside iOS Simulator.");
 }
+
+#[test]
+#[ignore = "requires Node.js, pnpm, Yarn and Bun on PATH"]
+fn package_manager_scripts() {
+    for (file, expected) in [
+        ("pnpm-lock.yaml", "pnpm"),
+        ("yarn.lock", "yarn"),
+        ("bun.lock", "bun"),
+    ] {
+        let dir = project(&[
+            (
+                "app/package.json",
+                r#"{"name":"local-app","version":"1.0.0","private":true,"scripts":{"test":"node integration.cjs"}}"#,
+            ),
+            (
+                "app/integration.cjs",
+                r#"const fs = require('node:fs');
+const agent = process.env.npm_config_user_agent || '';
+const executable = process.env.npm_execpath || '';
+fs.writeFileSync('proof.json', JSON.stringify({agent,executable,answer:[12,30].reduce((a,b)=>a+b)}));
+"#,
+            ),
+        ]);
+        let root = dir.path();
+        let module = root.join("app");
+        // The fixture has no dependencies. Check locked tool selection
+        // without installing packages or allowing a version manager to run.
+        let lock = match expected {
+            "pnpm" => "lockfileVersion: '9.0'\nimporters:\n  .: {}\n",
+            "yarn" => "# yarn lockfile v1\n",
+            _ => {
+                r#"{"lockfileVersion": 1, "workspaces": {"": {"name":"local-app"}}, "packages": {}}"#
+            }
+        };
+        fs::write(module.join(file), lock).unwrap();
+        let catalog = Catalog::scan(root, &Cancel::default()).unwrap();
+        let web = catalog.modules.iter().find(|m| m.kind == Web).unwrap();
+        assert_eq!(web.manager, expected);
+        let mut picker = Picker::default();
+        picker.reset();
+        assert!(!module.join("proof.json").exists());
+        run(root, Web, &picker, "Run test");
+        let result: serde_json::Value =
+            serde_json::from_slice(&fs::read(module.join("proof.json")).unwrap()).unwrap();
+        assert_eq!(result["answer"], 42);
+        let agent = result["agent"].as_str().unwrap();
+        let executable = result["executable"].as_str().unwrap();
+        assert!(
+            agent.starts_with(&format!("{expected}/")) || executable.contains(expected),
+            "wrong runner for {expected}: {result}"
+        );
+        assert!(!root.join("proof.json").exists());
+    }
+}
+
+#[test]
+#[ignore = "requires Maven, a JDK and access to Maven Central or a populated local cache"]
+fn maven_java_project() {
+    let dir = project(&[
+        (
+            "pom.xml",
+            r#"<project xmlns="http://maven.apache.org/POM/4.0.0">
+<modelVersion>4.0.0</modelVersion>
+<groupId>local.sigil</groupId><artifactId>calculator</artifactId><version>1.0</version>
+<properties><maven.compiler.source>17</maven.compiler.source><maven.compiler.target>17</maven.compiler.target><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+<dependencies><dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>4.13.2</version><scope>test</scope></dependency></dependencies>
+</project>"#,
+        ),
+        (
+            "src/main/java/Calculator.java",
+            "public class Calculator { public int area(int x, int y) { return x * y; } }",
+        ),
+        (
+            "src/test/java/AreaTest.java",
+            "public class AreaTest { @org.junit.Test public void rectangular() { org.junit.Assert.assertEquals(42, new Calculator().area(6, 7)); } }",
+        ),
+    ]);
+    let root = dir.path();
+    let picker = Picker::default();
+    run(root, Maven, &picker, "Build");
+    assert!(
+        root.join("target/calculator-1.0.jar")
+            .metadata()
+            .unwrap()
+            .len()
+            > 0
+    );
+    let report = root.join("target/surefire-reports/AreaTest.txt");
+    fs::remove_file(&report).unwrap();
+    run(root, Maven, &picker, "Test");
+    assert!(
+        fs::read_to_string(report)
+            .unwrap()
+            .contains("Tests run: 1, Failures: 0, Errors: 0")
+    );
+    run(root, Maven, &picker, "Clean");
+    assert!(!root.join("target").exists());
+}
+
+#[test]
+#[ignore = "requires Bazel 7 and its platform tools"]
+fn bazel_workspace() {
+    let dir = project(&[
+        ("WORKSPACE", "workspace(name = \"workflow\")\n"),
+        (
+            ".bazelrc",
+            "startup --batch\ncommon --noenable_bzlmod\nbuild --spawn_strategy=local\n",
+        ),
+        (
+            "BUILD",
+            r#"genrule(
+    name = "build_message",
+    srcs = ["message.txt"],
+    outs = ["greeting.txt"],
+    cmd = "cat $(location message.txt) > $@",
+)
+"#,
+        ),
+        ("message.txt", "built with Bazel\n"),
+    ]);
+    let root = dir.path();
+    let picker = Picker::default();
+    assert!(run(root, Bazel, &picker, "Targets").contains("//:build_message"));
+    run(root, Bazel, &picker, "Build");
+    assert_eq!(
+        fs::read_to_string(root.join("bazel-bin/greeting.txt")).unwrap(),
+        "built with Bazel\n"
+    );
+    run(root, Bazel, &picker, "Clean");
+    assert!(!root.join("bazel-bin/greeting.txt").exists());
+}

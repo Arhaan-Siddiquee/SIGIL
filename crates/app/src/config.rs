@@ -9,6 +9,8 @@ pub struct Settings {
     #[serde(skip)]
     layers: std::sync::Arc<Layers>,
     pub theme: String,
+    #[serde(skip)]
+    pub profile_theme: Option<String>,
     pub accent: String,
     pub font: String,
     pub size: f32,
@@ -36,6 +38,7 @@ impl Default for Settings {
         Self {
             layers: Default::default(),
             theme: "Graphite".into(),
+            profile_theme: None,
             accent: "#8bf4c4".into(),
             font: String::new(),
             size: 15.,
@@ -134,8 +137,9 @@ impl Settings {
         atomic(&p, raw.as_bytes()).map_err(|e| e.to_string())
     }
     pub fn colors(&self) -> Colors {
-        let light = self.theme == "Paper";
-        let high = self.theme == "Contrast";
+        let theme = self.profile_theme.as_deref().unwrap_or(&self.theme);
+        let light = theme == "Paper";
+        let high = theme == "Contrast";
         let col = |dark, day, hc| {
             hex(if high {
                 hc

@@ -39,8 +39,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Terminal", "Ctrl+Backtick"),
     ("Find", "Ctrl+F"),
     ("Search", "Ctrl+Shift+F"),
+    ("Insert snippet", ""),
     ("Go to line", "Ctrl+G"),
     ("Settings", "Ctrl+Comma"),
+    ("Updates", ""),
     ("Help", "F1"),
     ("Bookmark", "Ctrl+F2"),
     ("Next bookmark", "F2"),
@@ -57,6 +59,9 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Minimap", ""),
     ("Relative numbers", ""),
     ("Select regex", ""),
+    ("Split selections", ""),
+    ("Exclude selections", ""),
+    ("Expand syntax selection", "Ctrl+Shift+E"),
     ("Filter selections", ""),
     ("Number selections", ""),
     ("Uppercase", ""),
@@ -82,6 +87,8 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("Services", ""),
     ("Automation", ""),
     ("Run profile script", ""),
+    ("Toggle profile automation", ""),
+    ("Reload profile automation", ""),
     ("Resolve conflicts", ""),
     ("Close panel", ""),
     ("Pin tab", ""),
@@ -170,7 +177,21 @@ impl App {
     }
     pub fn shortcuts(&mut self, ctx: &Context) {
         let mut found = None;
+        let terminal = self.bottom == "Terminal"
+            && !self.focus_only
+            && !self.zen
+            && self.tools.terminal_focused(ctx);
         for (name, default) in self.automation.commands() {
+            // Pass Ctrl+D, Ctrl+W and function keys to the foreground PTY.
+            if terminal && !matches!(name, "Terminal" | "Commands" | "Close panel") {
+                continue;
+            }
+            if name == "Open path"
+                && self.keys.mode == keys::Mode::Normal
+                && !self.cfg.keys.contains_key(name)
+            {
+                continue;
+            }
             let binding = self.cfg.keys.get(name).map_or(default, String::as_str);
             if let Some(sc) = shortcut(binding)
                 && ctx.input_mut(|i| {
@@ -247,6 +268,10 @@ impl App {
         }
     }
     pub fn command(&mut self, cmd: &str, ctx: &Context) {
+        if let Some(name) = cmd.strip_prefix("Lua / ") {
+            self.profile_command(name);
+            return;
+        }
         if let Some(name) = cmd.strip_prefix("Extension / ") {
             self.run_installed(name);
             return;
@@ -264,14 +289,17 @@ impl App {
         }
         match cmd {
             "Commands" | "Quick open" | "Open path" | "Open folder" | "Find" | "Go to line"
-            | "Select regex" | "Filter selections" | "Pipe" | "Workspace trust" | "Save as"
-            | "Restore" | "Import settings" | "Export settings" => self.ask(cmd),
+            | "Select regex" | "Filter selections" | "Split selections" | "Exclude selections"
+            | "Insert snippet" | "Pipe" | "Workspace trust" | "Save as" | "Restore"
+            | "Import settings" | "Export settings" => self.ask(cmd),
             "Edit settings TOML" => {
                 self.settings = false;
                 self.open(brand::home().join("settings.toml"), None, false, false)
             }
             "Reload settings" => self.reload_config(),
             "Run profile script" => self.run_profile_script(),
+            "Toggle profile automation" => self.toggle_profile(),
+            "Reload profile automation" => self.reload_profile(),
             "Resolve conflicts" => self.review_conflicts(),
             "New" => self.add(Buffer::new(""), None, None, false),
             "New window" => {
@@ -329,6 +357,7 @@ impl App {
                 self.focus()
             }
             "Settings" => self.settings = true,
+            "Updates" => self.show_updates(),
             "Help" => self.help = true,
             "Fullscreen" => {
                 self.fullscreen = !self.fullscreen;
@@ -411,6 +440,35 @@ impl App {
                             if let Some(p) = t.forward.pop() {
                                 t.back.push(b.primary().head);
                                 b.set_selections(vec![Selection::caret(p)])
+                            }
+                        }
+                        "Expand syntax selection" if t.page.is_none() => {
+                            let out = b
+                                .selections
+                                .iter()
+                                .map(|s| {
+                                    self.lang
+                                        .expand(b.rope(), s.anchor, s.head)
+                                        .map(|(lo, hi)| {
+                                            if s.head < s.anchor {
+                                                Selection {
+                                                    anchor: hi,
+                                                    head: lo,
+                                                }
+                                            } else {
+                                                Selection {
+                                                    anchor: lo,
+                                                    head: hi,
+                                                }
+                                            }
+                                        })
+                                        .unwrap_or(*s)
+                                })
+                                .collect::<Vec<_>>();
+                            if out == b.selections {
+                                self.notice("No larger syntax node available for this revision.");
+                            } else {
+                                b.set_selections(out);
                             }
                         }
                         "Undo selection" => {
@@ -508,6 +566,7 @@ impl App {
                 self.trusted = !self.trusted;
                 self.lang = Default::default();
                 if !self.trusted {
+                    self.disable_profile();
                     #[cfg(feature = "agents")]
                     self.agents.suspend();
                     self.notebook.cancel();
@@ -537,6 +596,7 @@ impl App {
             "Overwrite" => self.save(None, true),
             "Edit large file" => self.page(0, None, true),
             "Ex" => match input.trim() {
+                q if q.starts_with("s/") || q.starts_with("%s/")=> self.local_query("Substitute", q),
                 "w" => self.save(None, false),
                 "q" => self.close_tab(self.current),
                 "u" | "undo" => {
@@ -550,11 +610,19 @@ impl App {
                     self.submit("Go to line", input, subject, ctx)
                 }
                 _ => self.notice(
-                    "Supported ex commands · w, q, u, line number, set number, set relativenumber",
+                    "Supported ex commands · w, q, u, line number, set number, set relativenumber, s/old/new/, %s/old/new/g",
                 ),
             },
+            "Insert snippet"=>{
+                if let Some(t)=self.tabs.get_mut(self.current).filter(|t|t.page.is_none()){
+                    if let Err(e)=t.view.insert_snippet(&mut t.buf,input){self.notice(e);return}
+                    if self.keys.mode!=keys::Mode::Standard{self.keys.mode=keys::Mode::Insert;}
+                    t.focus()
+                }else{self.notice("Open an editable document first.")}
+            }
             "Pipe" => self.pipe(input),
-            "Find" | "Go to line" | "Select regex" | "Filter selections" => {
+            "Find" | "Go to line" | "Select regex" | "Filter selections" | "Split selections"
+            | "Exclude selections" => {
                 if let Some(t) = self.tabs.get_mut(self.current) {
                     if kind == "Find"
                         && let Some(page) = &t.page
@@ -563,20 +631,14 @@ impl App {
                         self.page(offset, Some(input.to_owned()), false);
                         return;
                     }
-                    if kind == "Find" {
-                        self.keys.search = input.to_owned();
-                        if !keys::find(&mut t.buf, input) {
-                            self.notice("No match")
+                    if kind=="Go to line" {
+                        if let Ok(n)=input.trim().parse::<usize>(){
+                            t.record_jump(t.buf.primary().head);
+                            keys::go(&mut t.buf,n.saturating_sub(1),0)
                         }
-                    } else if kind == "Go to line" {
-                        if let Ok(n) = input.trim().parse::<usize>() {
-                            t.back.push(t.buf.primary().head);
-                            keys::go(&mut t.buf, n.saturating_sub(1), 0)
-                        }
-                    } else if let Err(e) =
-                        keys::select_regex(&mut t.buf, input, kind == "Filter selections")
-                    {
-                        self.notice(e)
+                    }else{
+                        if kind=="Find"{self.keys.search=input.to_owned();}
+                        self.local_query(kind,input);
                     }
                 }
             }

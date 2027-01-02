@@ -8,7 +8,7 @@
 - Wasmi currently runs import-free core modules with fixed limits. Do not advertise general WASI, arbitrary UI plugins or a Lua sandbox. Data, HTTP and test forms use purpose-specific host drivers.
 - Ship unsigned development builds through GitHub Releases only after policy and per-target tests. Distribute the static site on the owner's Vercel Hobby project. No desktop login, usage analytics, central database or first-party inference service.
 - The initial services build failed Cargo audit on libsqlite3-sys 0.35.0. Upgrade rusqlite to 0.44.0 and libsqlite3-sys to 0.41.0. Register the SQLite progress and authorization hooks with checked results. The follow-up policy job passed.
-- Keep AccessKit on Linux and backport the D-Bus extension header handling to the 5.19 API. Both the locked and newly available AccessKit Unix adapters depend on major version 5. Review [the source delta and integrity checks](vendor/README.md) on each release.
+- Use upstream zbus 5.19.3 with the existing AccessKit and AT-SPI adapters. Retire the 5.19.0 backport because upstream now covers both D-Bus advisories. Keep both header regression tests and scan the registry identity directly.
 
 ### TypeScript server choice
 
@@ -17,3 +17,10 @@ TypeScript 7.1.2 supports native stdio LSP with `tsc --lsp --stdio`. The separat
 ### Conflict resolution
 
 Preserve the user's working text outside each conflict. Apply deletions against the precise snapshot instead of reconstructing the file from index versions. This retains mixed line endings, surrounding edits and a single undo transaction. Do not implicitly save, stage or accept a conflict.
+
+### dev.8 Linux graphics startup
+
+Initialize Vulkan alone on Linux to avoid eagerly loading the OpenGL backend. A wgpu startup error before application creation re-executes the same Linux binary once with a GL-only first argument and the original CLI inputs. This avoids a second winit event loop and avoids passing a new environment override to user tasks. Use `--renderer=gl` as the first argument to force GL. An existing `WGPU_BACKEND` setting opts out of automatic retry. Other operating systems retain their previous wgpu setup. Device loss after startup is separate.
+- Use Muda 0.22.3 on macOS and Windows with its native AppKit and Win32 backends and default features disabled. It is dual licensed MIT or Apache-2.0. Keep shortcut handling in SIGIL. On X11, export the shared menu through the existing zbus library for desktops with an AppMenu registrar. Keep the in-window fallback on Linux to support Wayland and desktops without a global menu.
+
+- The update channel is manually selected. Use ed25519-dalek 3.0.0 (BSD-3-Clause) and SHA-2 0.11.3 (MIT or Apache-2.0) to verify exact bytes and isolate publisher trust from imported settings. A local feed supports offline testing. GitHub checks use the platform curl executable with bounded downloads. Only the publisher handles the private key.

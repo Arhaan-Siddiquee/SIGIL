@@ -1,6 +1,5 @@
 [workspace]
 members = ["crates/*"]
-exclude = ["vendor/zbus"]
 resolver = "3"
 
 [profile.dev]
@@ -11,7 +10,3 @@ incremental = false
 strip = true
 opt-level = 2
 codegen-units = 16
-
-# AccessKit and AT-SPI currently require zbus 5. See vendor/README.md.
-[patch.crates-io]
-zbus = { path = "vendor/zbus" }

@@ -562,3 +562,312 @@ fn sql_completion() {
     assert_eq!(std::fs::read_to_string(&doc.path).unwrap(), sql);
     stop(s);
 }
+
+#[test]
+#[ignore = "requires python3 with debugpy.adapter"]
+fn python_debug_controls() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let doc = create(
+        root,
+        "steps.py",
+        r#"import time
+def double(count):
+    result = count * 2
+    return result
+for n in range(4):
+    seen = n
+    output = double(n)
+    print(output)
+try:
+    raise ValueError("handled")
+except ValueError:
+    print("loop finished", flush=True)
+while True:
+    time.sleep(.01)
+"#,
+    );
+    let mut s = launch(options(root, Panel::Debug, doc.clone()));
+    assert!(s.view.supports("supportsLogPoints"));
+    assert!(s.view.supports("supportsConditionalBreakpoints"));
+    send(
+        &s,
+        &doc,
+        "toggleBreakpoint",
+        json!({"line":6,"logMessage":"loop={n}"}),
+    );
+    send(
+        &s,
+        &doc,
+        "toggleBreakpoint",
+        json!({"line":7,"condition":"n == 2"}),
+    );
+    send(&s, &doc, "exceptionFilters", json!(["raised"]));
+    send(
+        &s,
+        &doc,
+        "launch",
+        json!({"name":"SIGIL test","type":"python","request":"launch",
+        "program":doc.path,"cwd":root,"console":"internalConsole","redirectOutput":true,"justMyCode":true}),
+    );
+    let at = |v: &View, n: usize| {
+        v.paused
+            && v.stack
+                .first()
+                .and_then(|r| r.jump.as_ref())
+                .is_some_and(|(p, line, _)| *p == doc.path && line + 1 == n)
+    };
+    wait(&mut s, "conditional stop", |v| {
+        at(v, 7) && v.results.iter().any(|r| r.label == "n = 2")
+    });
+    for n in 0..3 {
+        assert!(
+            s.view
+                .messages
+                .iter()
+                .any(|v| v.contains(&format!("loop={n}"))),
+            "{:?}",
+            s.view.messages
+        );
+    }
+    let thread = s.view.thread.unwrap();
+    send(&s, &doc, "stepIn", json!({"threadId":thread}));
+    wait(&mut s, "inside double", |v| {
+        at(v, 3) && v.stack.len() >= 2 && v.results.iter().any(|r| r.label == "count = 2")
+    });
+    send(&s, &doc, "stepOut", json!({"threadId":thread}));
+    // debugpy can report the caller before the STORE instruction.
+    wait(&mut s, "back in caller", |v| {
+        (at(v, 7) || at(v, 8)) && v.stack.len() == 1 && v.results.iter().any(|r| r.label == "n = 2")
+    });
+    if at(&s.view, 7) {
+        send(&s, &doc, "next", json!({"threadId":thread}));
+    }
+    wait(&mut s, "after double", |v| {
+        at(v, 8) && v.results.iter().any(|r| r.label == "output = 4")
+    });
+    send(&s, &doc, "continue", json!({"threadId":thread}));
+    wait(&mut s, "caught exception", |v| {
+        at(v, 10) && v.status.contains("exception")
+    });
+    send(&s, &doc, "continue", json!({"threadId":thread}));
+    wait(&mut s, "loop ended", |v| {
+        !v.paused && v.messages.iter().any(|m| m.contains("loop finished"))
+    });
+    send(&s, &doc, "pause", json!({"threadId":thread}));
+    wait(&mut s, "pause with stack", |v| {
+        v.paused && v.frame.is_some() && !v.stack.is_empty()
+    });
+    assert!(s.view.supports("supportsTerminateRequest"));
+    send(&s, &doc, "terminate", json!({}));
+    wait(&mut s, "explicit termination", |v| !v.started && !v.paused);
+    stop(s);
+}
+
+#[test]
+#[ignore = "requires python3 with debugpy.adapter and local loopback"]
+fn python_debug_attach_and_launch_together() {
+    struct Child(std::process::Child);
+    impl Drop for Child {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let local = TempDir::new().unwrap();
+    let remote = TempDir::new().unwrap();
+    let root = local.path();
+    let code = "value = 17\nvalue *= 2\nprint(value)\n";
+    let doc = create(root, "mapped.py", code);
+    let mirror = create(remote.path(), "mapped.py", code);
+    let other = create(root, "launched.py", "value = 5\nprint(value)\n");
+    let mut a = launch(options(root, Panel::Debug, doc.clone()));
+    let mut b = launch(options(root, Panel::Debug, other.clone()));
+    for (session, file) in [(&a, &doc), (&b, &other)] {
+        send(session, file, "toggleBreakpoint", json!({"line":2}));
+        send(session, file, "watch", json!("value"));
+    }
+    send(
+        &a,
+        &doc,
+        "attach",
+        json!({"name":"Mapped","type":"python","request":"attach",
+         "listen":{"host":"127.0.0.1","port":0},"justMyCode":true,
+         "pathMappings":[{"localRoot":root,"remoteRoot":remote.path()}]}),
+    );
+    let port = |v: &View| {
+        v.messages.iter().find_map(|msg| {
+            msg.strip_prefix("Waiting for debugpy at 127.0.0.1:")?
+                .parse::<u16>()
+                .ok()
+        })
+    };
+    wait(&mut a, "loopback adapter", |v| port(v).is_some());
+    let addr = format!("127.0.0.1:{}", port(&a.view).unwrap());
+    let mut child = Child(
+        std::process::Command::new("python3")
+            .args([
+                "-Xfrozen_modules=off",
+                "-m",
+                "debugpy",
+                "--connect",
+                &addr,
+                "--wait-for-client",
+            ])
+            .arg(&mirror.path)
+            .current_dir(remote.path())
+            .stdin(std::process::Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    send(
+        &b,
+        &other,
+        "launch",
+        json!({"name":"Independent","type":"python","request":"launch","program":other.path,"cwd":root,"console":"internalConsole"}),
+    );
+    let stopped = |v: &View, file: &Doc, expected: &str| {
+        v.paused
+            && v.watches.get("value").is_some_and(|s| s == expected)
+            && v.stack
+                .first()
+                .and_then(|r| r.jump.as_ref())
+                .is_some_and(|(p, line, _)| p == &file.path && *line == 1)
+    };
+    wait(&mut a, "mapped attach stop", |v| stopped(v, &doc, "17"));
+    wait(&mut b, "independent launch stop", |v| {
+        stopped(v, &other, "5")
+    });
+    send(&b, &other, "continue", json!({"threadId":b.view.thread}));
+    wait(&mut b, "independent termination", |v| !v.started);
+    stop(b);
+    a.refresh();
+    assert!(stopped(&a.view, &doc, "17"));
+    send(&a, &doc, "continue", json!({"threadId":a.view.thread}));
+    wait(&mut a, "detach on exit", |v| !v.started);
+    stop(a);
+    let limit = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Some(exit) = child.0.try_wait().unwrap() {
+            assert!(exit.success());
+            break;
+        }
+        assert!(Instant::now() < limit, "debuggee did not exit");
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+#[ignore = "requires Python 3 for the stdio protocol assertions"]
+fn progress_and_file_events() {
+    use crate::FileChange;
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let other = root.join("other");
+    std::fs::create_dir(&other).unwrap();
+    let mut opts = options(
+        &root,
+        Panel::Language,
+        create(&root, "main.rs", "fn main() {}"),
+    );
+    opts.roots = vec![other.clone()];
+    opts.program = "python3".into();
+    opts.args = vec![
+        "-I".into(),
+        "-u".into(),
+        "-c".into(),
+        include_str!("../tests/operations.py").into(),
+    ];
+    let mut s = launch(opts);
+    wait(&mut s, "parallel progress", |v| {
+        v.progress.active().count() == 2
+            && v.progress
+                .active()
+                .any(|w| w.percentage == Some(33) && w.cancellable && w.message == "one")
+    });
+    let accept = other.join("file with spaces.RS");
+    let ignored = other.join("skip.md");
+    let moved = other.join("moved.rs");
+    s.send(Command::File(FileChange::Created(ignored), false))
+        .unwrap();
+    std::fs::write(&accept, "").unwrap();
+    s.send(Command::File(FileChange::Created(accept.clone()), false))
+        .unwrap();
+    std::fs::rename(&accept, &moved).unwrap();
+    s.send(Command::File(
+        FileChange::Renamed {
+            from: accept,
+            to: moved.clone(),
+        },
+        false,
+    ))
+    .unwrap();
+    std::fs::remove_file(&moved).unwrap();
+    s.send(Command::File(FileChange::Deleted(moved), false))
+        .unwrap();
+    s.send(Command::CancelWork(json!(7))).unwrap();
+    wait(&mut s, "events, cancellation and clean completion", |v| {
+        v.progress.active().next().is_none()
+            && v.messages
+                .iter()
+                .any(|m| m.contains("All file events received"))
+    });
+    stop(s);
+}
+
+#[test]
+#[ignore = "requires TypeScript and typescript-language-server"]
+fn parallel_typescript_roots() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let mut sessions = Vec::new();
+    for label in ["photoEditor", "mailReader"] {
+        let dir = root.join(label);
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::write(
+            dir.join("tsconfig.json"),
+            r#"{"compilerOptions":{"noEmit":true}}"#,
+        )
+        .unwrap();
+        let doc = create(
+            &dir,
+            "main.ts",
+            &format!("export function {label}() {{return 42}}"),
+        );
+        let start = options(&dir, Panel::Language, doc.clone());
+        sessions.push((
+            Session::connect(egui::Context::default(), start),
+            doc,
+            label,
+        ));
+    }
+    for (s, doc, _) in &mut sessions {
+        wait(s, "parallel initialize", |v| v.ready);
+        send(s, doc, "textDocument/documentSymbol", Value::Null);
+    }
+    for (s, doc, label) in &mut sessions {
+        wait(s, "root-specific symbol", |v| {
+            v.results.iter().any(|row| {
+                row.label.contains(*label)
+                    && row.jump.as_ref().is_some_and(|(p, _, _)| p == &doc.path)
+            })
+        });
+        assert!(
+            s.view
+                .results
+                .iter()
+                .all(|row| row.jump.as_ref().is_none_or(|(p, _, _)| p == &doc.path))
+        );
+    }
+    stop(sessions.pop().unwrap().0);
+    let (mut s, mut doc, _) = sessions.pop().unwrap();
+    doc.text.insert(16, "new_");
+    doc.revision += 1;
+    send(&s, &doc, "textDocument/documentSymbol", Value::Null);
+    wait(&mut s, "other server survives", |v| {
+        v.results
+            .iter()
+            .any(|row| row.label.contains("new_photoEditor"))
+    });
+    stop(s);
+}

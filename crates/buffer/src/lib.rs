@@ -178,6 +178,19 @@ impl Buffer {
     pub fn id(&self) -> u64 {
         self.nodes[self.index].revision.id
     }
+    /// Sorted pre-edit ranges and inserted scalar lengths for the direct parent.
+    /// Other branches and undo invalidate tracked editor decorations.
+    pub fn changes_after(
+        &self,
+        parent: u64,
+    ) -> Option<impl Iterator<Item = (Range<usize>, usize)> + '_> {
+        let node = &self.nodes[self.index];
+        (node.revision.parent == Some(parent)).then(|| {
+            node.delta
+                .iter()
+                .map(|patch| (patch.range.clone(), patch.text.chars().count()))
+        })
+    }
     pub fn path(&self) -> Option<&Path> {
         self.source.as_ref().map(|s| s.path.as_path())
     }

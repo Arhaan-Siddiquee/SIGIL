@@ -410,6 +410,12 @@ impl Automation {
             .iter()
             .copied()
             .chain(self.installed.commands.iter().map(|s| (s.as_str(), "")))
+            .chain(
+                self.profile
+                    .commands
+                    .iter()
+                    .map(|(name, key)| (name.as_str(), key.as_str())),
+            )
     }
 }
 

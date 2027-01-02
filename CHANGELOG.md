@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.0-dev.8 · Unreleased
+
+- Navigate completion fields, type into linked placeholders and see the active parameter in signature help.
+- Show concurrent language server tasks, cancel individual work tokens and send filtered explorer changes to subscribed sessions.
+- Copy folder trees through temporary staging, reject linked paths and refuse to replace existing move destinations.
+- Check opt-in, independently signed update manifests, verify downloaded installers, and back up and restore portable Linux AppImages. Production feed setup is pending.
+- Connect native macOS and Windows menus and X11 AppMenu registrars to the editor command catalog.
+- Read the source editor and move its primary caret or selection with an accessibility client. Large documents expose a labelled excerpt around the caret.
+- Expand Vim motions, counted text objects, visual blocks, register history and macro replay. Add regex splitting, exclusion, reverse search, multi-cursor syntax expansion and undoable Ex substitutions.
+- Search immutable snapshots in a cancellable worker. Ignore stale results after edits or a tab change.
+- On Linux, initialize Vulkan first and retry graphics startup once with OpenGL when needed. Explicit WGPU_BACKEND preferences still take precedence over automatic selection.
+- Pass terminal chords to the foreground PTY, keep Commands and the terminal toggle accessible, and send modified cursor, function and mouse events.
+- Use upstream zbus 5.19.3 and zvariant 5.15.2 to address RUSTSEC-2026-0740, RUSTSEC-2026-0741 and RUSTSEC-2026-0752.
+- Install and validate trusted local Tree-sitter highlight grammars in a separate process.
+- Prevent late debugger lookups from replacing the active stack or showing stale errors after resume.
+- Enable Lua profile commands, selection workflows, keyboard shortcuts, event hooks and temporary theme overrides for a trusted session. See [extension setup](docs/EXTENSIONS.md).
+
 ## 0.1.0-dev.7 · Git conflict review
 
 - Choose ours, theirs, both or the diff3 base for individual conflict blocks. Review in the working buffer, undo a choice and save or stage separately.

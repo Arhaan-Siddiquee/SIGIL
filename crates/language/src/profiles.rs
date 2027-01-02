@@ -192,3 +192,32 @@ impl Config {
         toml::from_str(&src).map_err(|e| format!("Invalid servers.toml: {}", e.message()))
     }
 }
+
+#[test]
+fn exact_roots_select_an_independent_language_profile() {
+    let config: Config = toml::from_str(
+        r#"
+[language.rust]
+program="rust-analyzer"
+[workspace."/work/one".rust]
+program="project-analyzer"
+roots=["/work/two"]
+[workspace."/work/one".rust.settings]
+checkOnSave=false
+"#,
+    )
+    .unwrap();
+    let profile = |name: &str| {
+        config
+            .get(Panel::Language, Path::new(name), "rust")
+            .unwrap()
+    };
+    let first = profile("/work/one");
+    assert_eq!(first.program, "project-analyzer");
+    assert_eq!(first.settings["checkOnSave"], false);
+    assert_eq!(first.roots, [PathBuf::from("/work/two")]);
+    for name in ["/work/two", "/work/one-other", "/work/one/sub"] {
+        assert_eq!(profile(name).program, "rust-analyzer");
+        assert!(profile(name).settings.is_null());
+    }
+}
