@@ -203,3 +203,17 @@ Repeat with 15 launches | Median map 321.31 ms, first menu pixels 338.61 ms (178
 `x11-rename.py` | TypeScript 5.9.3 with typescript-language-server 6.1.0. At references, editor PSS 91,530 KiB and four children 426,336 KiB, combined 517,866 KiB. Children exited on close. TypeScript 7.1.2 also passed in a separate run, with 43,592 KiB of child PSS at references. The two PSS samples came from separate sessions with different concurrent workloads.
 
 The first series missed 500 ms to visible content. Measuring the map event and first painted menu separately avoids xdotool polling delays. The timings vary considerably and the slower input tail needs investigation. These runs cannot establish physical display latency, sustained FPS, cold launch, GPU memory or battery performance.
+
+## Public dev.8 packages · 2027-01-02
+
+Debian used the extracted public x64 DEB, Xvfb and llvmpipe Vulkan. [Ubuntu checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/53256488889) installed the public DEBs on GitHub-hosted machines. All used X11 at 1400×900. Use `x11-launch.py --runs 5` and `desktop-bench.py --runs 5 --idle 5`, each with `--bin` pointing at the package executable. Startup and idle medians come from separate sessions. Disk caches and shared host load were uncontrolled.
+
+OS and CPU | Median map | First menu | RSS samples (KiB) | Median RSS | Idle CPU
+---|---|---|---|---|---
+Debian 13 · x64 · AMD EPYC 9V74 · Linux-6.18.64-x86_64-with-glibc2.41 | 286.32 ms | 324.21 ms | 89276, 89040, 89436, 89252, 89060 | 87.2 MiB | 0.0–0.2%
+Ubuntu 24.04 · x64 · Intel(R) Xeon(R) 6975P-C · Linux-7.0.0-1018-aws-x86_64-with-glibc2.39 | 56.48 ms | 59.64 ms | 136972, 136692, 136624, 136792, 136528 | 133.5 MiB | 0% observed
+Ubuntu 24.04 · ARM64 · Neoverse-N2 · Linux-7.0.0-1020-azure-aarch64-with-glibc2.39 | 69.48 ms | 72.66 ms | 137916, 137724, 137708, 137584, 137780 | 134.5 MiB | 0% observed
+
+All three median RSS values were under 150 MB with zero children sampled. CPU readings use process ticks. No inference about battery drain or physical GPU memory is possible here.
+
+On the public Debian build, 40 verified input events gave 50.334 ms p50, 90.866 ms p95 and 250.655 ms p99 between injected keys and visible pixel change. Dense 3 GiB search reached the last MiB and confirmed the result by OCR in 2.30 s including waits. Peak process RSS was 95,492 KiB. An attempted save left the large file unchanged.

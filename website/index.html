@@ -94,17 +94,17 @@
 </div></section>
 <section class="wrap band bench" id="performance"><div class="number">03 &nbsp; / &nbsp; Engineering notes</div>
 <h2>Measured on <em>Linux.</em></h2>
-<p id="method">These tests used the published dev.7 packages. The three virtual machines ran X11 with Mesa software rendering and warm disk caches. Each row shows the median of five launches and five idle samples.</p>
+<p id="method">These measurements use the public dev.8 Linux packages. Each row shows the median of five launches and five idle samples on an X11 virtual machine with Mesa software rendering.</p>
 <table class="results"><caption>Empty workspace · default graphics settings</caption>
 <thead><tr><th scope="col">System</th><th scope="col">First menu</th><th scope="col">Idle RSS</th></tr></thead>
 <tbody>
-<tr><th scope="row">Debian 13 · x64</th><td>198.13 ms</td><td>101.8 MiB</td></tr>
-<tr><th scope="row">Ubuntu 24.04 · x64</th><td>103.05 ms</td><td>152.6 MiB</td></tr>
-<tr><th scope="row">Ubuntu 24.04 · ARM64</th><td>90.93 ms</td><td>155.9 MiB</td></tr>
+<tr><th scope="row">Debian 13 · x64</th><td>324.21 ms</td><td>87.2 MiB</td></tr>
+<tr><th scope="row">Ubuntu 24.04 · x64</th><td>59.64 ms</td><td>133.5 MiB</td></tr>
+<tr><th scope="row">Ubuntu 24.04 · ARM64</th><td>72.66 ms</td><td>134.5 MiB</td></tr>
 </tbody></table>
-<p>Both Ubuntu runs exceeded the 150 MB idle memory target. RSS is the memory resident in the editor process, including shared pages. On Debian, selecting Vulkan explicitly reduced the median to 86.6 MiB.</p>
-<div class="metrics" id="metrics"><div><strong>43 ms</strong>Median key to visible change<br>40 keys on Debian x64</div><div><strong>3 GiB</strong>Populated text file<br>Read-only search to the final MiB</div><div><strong>108 MiB</strong>Peak editor memory<br>During that search on Debian</div></div>
-<p>Startup measures time to the first menu pixels. The input test includes keystroke injection and pixel sampling. Physical GPU performance and 120 Hz operation remain unverified.</p>
+<p>All three medians fell below the 150 MB memory target. RSS counts memory resident in the editor process, including shared pages. No child processes appeared in the idle samples.</p>
+<div class="metrics" id="metrics"><div><strong>50 ms</strong>Median key to visible change<br>40 keys on Debian x64</div><div><strong>3 GiB</strong>Populated text file<br>Read-only search to the final MiB</div><div><strong>93.3 MiB</strong>Peak editor memory<br>During that search on Debian</div></div>
+<p>Startup measures time to the first menu pixels. Disk cache state was uncontrolled. The input test includes keystroke injection and pixel sampling. Physical GPU performance and 120 Hz operation remain unverified.</p>
 <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/BENCHMARKS.md">Read the methodology ↗</a>
 </section>
 <section id="download"><div class="wrap band">
