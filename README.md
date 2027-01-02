@@ -4,17 +4,19 @@
 
 SIGIL is an experimental native code editor for local development. Rust, wgpu, winit, egui and COSMIC Text power the desktop shell. The editor can open and save files offline. No account or model is required.
 
-**Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.7/SIGIL-0.1.0-dev.7-windows-x86_64-setup.exe) · [All 12 packages and checksums](https://sigil-editor.vercel.app/#download) · [Release notes](https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.7).
+**Development prerelease.** [Windows x64 installer](https://github.com/Arhaan-Siddiquee/SIGIL/releases/download/v0.1.0-dev.8/SIGIL-0.1.0-dev.8-windows-x86_64-setup.exe) · [All 12 packages and checksums](https://sigil-editor.vercel.app/#download) · [Release notes](https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.8).
 
 **Branch builds** · [Native checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/workflows/ci.yml?query=branch%3Asigil-dev8) publish temporary archives for successful platform jobs. GitHub requires sign-in and expires these archives after seven days. Use the latest tested commit and review [security notes](SECURITY.md). This is a development branch. The website still offers dev.7. See [development notes](CHANGELOG.md) and [manual update setup](packaging/README.md#signed-update-feeds-in-dev8).
 
-Dev.7 adds [Git conflict review](https://sigil-editor.vercel.app/guide.html#conflicts), extra checks on clone and worktree destinations, module-specific tools and a TypeScript 7 launcher. Review each version of a change, edit the result, then save and stage separately.
+Dev.8 adds [linked snippet fields](https://sigil-editor.vercel.app/guide.html#snippets), native menus, trusted [Lua profile commands](docs/EXTENSIONS.md#profile-automation-in-dev8), cancellable language server progress and checks against overwriting Explorer destinations. Manual update feeds require a separately trusted public key. No channel is enabled by default.
+
+Dev.7 added [Git conflict review](https://sigil-editor.vercel.app/guide.html#conflicts), extra checks on clone and worktree destinations, module-specific tools and a TypeScript 7 launcher. Review each version of a change, edit the result, then save and stage separately.
 
 Dev.6 added a file browser, installable local selection extensions, trusted Lua reload on request, language and workspace preferences, settings transfer and optional local diagnostics. Choose **Browse** with Alt+B in Open path, Open folder and Save as. Alt+Up opens the parent.
 
 Dev.5 added editable references, cross-file rename review and individual hunk selection. Inspect the preview before applying edits. Unchecked changes are dropped on write. Save backups before trying multi-file operations.
 
-The [native checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52492649493) ran on Windows Server 2025 x64, Windows 11 ARM64, Ubuntu 24.04 x64 and ARM64, and macOS 15 on Intel. The Apple Silicon job was cancelled before running. Its dev.7 package comes from the [successful Apple Silicon build](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/52451220921) with identical application code, dependencies, packaging and native test steps. Detailed interactive tests also ran on Debian 13 x64. Windows and Linux packages are unsigned. Mac images have ad hoc signatures without Apple notarization. Check the SHA-256 before installing. Linux users of dev.1 and dev.2 should upgrade for the [D-Bus fix](SECURITY.md).
+The [native checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/53161804286) ran on Windows Server 2025 x64, Windows 11 ARM64, Ubuntu 24.04 x64 and ARM64 and macOS 15 on Intel and Apple Silicon. The [toolchain checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/53161804274) exercised local language servers, debuggers, project builds and Android and iOS simulator workflows. Detailed interactive tests also ran on Debian 13 x64. Windows and Linux packages are unsigned. Mac images have ad hoc signatures without Apple notarization. Check the SHA-256 before installing. Linux users of dev.1 and dev.2 should upgrade for the [D-Bus fix](SECURITY.md).
 
 See [the feature matrix](FEATURE_MATRIX.md) and [test record](PROGRESS.md) for limitations. The MIT license applies to SIGIL. Dependencies retain their own licenses.
 

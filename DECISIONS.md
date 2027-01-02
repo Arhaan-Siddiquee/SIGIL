@@ -24,3 +24,9 @@ Initialize Vulkan alone on Linux to avoid eagerly loading the OpenGL backend. A 
 - Use Muda 0.22.3 on macOS and Windows with its native AppKit and Win32 backends and default features disabled. It is dual licensed MIT or Apache-2.0. Keep shortcut handling in SIGIL. On X11, export the shared menu through the existing zbus library for desktops with an AppMenu registrar. Keep the in-window fallback on Linux to support Wayland and desktops without a global menu.
 
 - The update channel is manually selected. Use ed25519-dalek 3.0.0 (BSD-3-Clause) and SHA-2 0.11.3 (MIT or Apache-2.0) to verify exact bytes and isolate publisher trust from imported settings. A local feed supports offline testing. GitHub checks use the platform curl executable with bounded downloads. Only the publisher handles the private key.
+
+### Terminal emulation
+
+Keep portable-pty 0.9 for process I/O and vt100 for the terminal screen. Only a running session holds the input sender. Keeping a tab open after exit preserves the screen and allows the writer thread to finish.
+
+On Debian x64 we compiled the MIT-licensed libghostty-vt 1.1.0 source and its matching dependencies with Zig 0.17.1. The [C probe](docs/validation/ghostty.c) passed one-byte writes of UTF-8, cursor movement, alternate screen transitions and resize. The probe requires libghostty-vt on the pkg-config and shared library paths. Our current Rust implementation already passes these kinds of screen checks and real PTY interaction. A switch would introduce a C interface, a new build tool and six native library builds. Revisit that tradeoff if real terminal applications expose specific emulation gaps.

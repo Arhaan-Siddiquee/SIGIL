@@ -67,6 +67,7 @@
 <div class="tabs" role="group" aria-label="Editor screenshots">
 <button aria-pressed="true" data-shot="editor">Edit</button>
 <button aria-pressed="false" data-shot="cursors">Cursors</button>
+<button aria-pressed="false" data-shot="snippets">Snippets</button>
 <button aria-pressed="false" data-shot="palette">Commands</button>
 <button aria-pressed="false" data-shot="search">Search</button>
 <button aria-pressed="false" data-shot="review">Review</button>
@@ -85,9 +86,10 @@
 <div class="rows">
 <details open><summary>Edit across files</summary><p>Change matching excerpts in one view. Ask a language server to rename a symbol, inspect each change and choose the files and hunks to write. One undo restores the group. <a class="inline" href="guide.html#review">Try a TypeScript rename ↗</a></p></details>
 <details><summary>Resolve a Git conflict</summary><p>Compare the common base with both branches. Choose a version for each block, edit the result or undo a choice. Save and stage separately. <a class="inline" href="guide.html#conflicts">Walk through a merge ↗</a></p></details>
+<details><summary>Fill linked fields</summary><p>Write a snippet once and reuse a name wherever you need it. Typing in a field updates every copy. Tab moves to the next field, and Shift+Tab takes you back. <a class="inline" href="guide.html#snippets">Try a linked snippet ↗</a></p></details>
 <details><summary>Switch editing modes</summary><p>Use standard shortcuts, a Vim subset or selection-first commands. Switch modes in the status bar. Try Ctrl+D for repeated selections, or Alt-click for extra cursors.</p></details>
 <details><summary>Run tools on demand</summary><p>Launch a PTY shell, stage a hunk, run a build task or connect an installed language server. Project code needs your trust. The core editor works without those tools.</p></details>
-<details><summary>Extend the editor</summary><p>Install a local WebAssembly transform and bind it to a shortcut. Enable each new version before it can work on your selections. Run trusted Lua separately. Built-in service extensions cover local database queries, HTTP requests and tests.</p><a class="inline" href="guide.html#extensions">Extension guide ↗</a></details>
+<details><summary>Extend the editor</summary><p>Install a local WebAssembly transform and bind it to a shortcut. Enable each new version before it can work on your selections. Add commands, keyboard shortcuts and event hooks with a trusted Lua profile. Built-in service extensions cover local database queries, HTTP requests and tests.</p><a class="inline" href="guide.html#extensions">Extension guide ↗</a></details>
 <details><summary>Choose an AI provider</summary><p>AI starts disabled. Configure an external agent or compatible endpoint, inspect the exact context and explicitly send it. Review proposed changes in the search panel.</p><a class="inline" href="guide.html#privacy">Privacy and network behavior ↗</a></details>
 </div></section>
 <section class="wrap band bench" id="performance"><div class="number">03 &nbsp; / &nbsp; Engineering notes</div>

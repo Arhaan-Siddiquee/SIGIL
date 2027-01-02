@@ -119,7 +119,7 @@ with sync_playwright() as p:
         page.keyboard.press('ArrowRight')
         assert page.locator('[data-shot=cursors]').get_attribute('aria-pressed') == 'true'
         assert page.locator('#shortcut').inner_text() == 'Ctrl D'
-        for shot in ('search', 'review', 'merge', 'automation', 'cursors', 'palette', 'editor'):
+        for shot in ('snippets', 'search', 'review', 'merge', 'automation', 'cursors', 'palette', 'editor'):
             page.locator(f'[data-shot={shot}]').click()
             page.wait_for_function('s => {const im = document.querySelector("#shot"); return im.complete && im.naturalWidth > 0 && im.src.endsWith(s+".webp")}', arg=shot)
             assert page.locator('#full-shot').get_attribute('href').endswith(shot + '.webp')
@@ -146,6 +146,9 @@ with sync_playwright() as p:
                 page.locator('#architecture').select_option('all')
             for row in page.locator('#assets .asset').all():
                 link = row.locator('a.download')
+                label = link.get_attribute('aria-label')
+                assert ' '.join(label.split()).startswith(' '.join(link.inner_text().split()))
+                assert platform in label.lower()
                 href = link.get_attribute('href')
                 assert href in expected and href not in seen
                 item = expected[href]
@@ -202,6 +205,10 @@ with sync_playwright() as p:
         assert 'Three sides' in page.locator('#conflicts').inner_text()
         assert page.evaluate("Array.from(document.querySelectorAll('pre')).every(e => e.scrollWidth <= e.clientWidth + 1)")
         assert page.url == urljoin(base, 'guide.html')
+        assert 'emit(beta, item, beta);' in page.locator('#snippets').inner_text()
+        assert 'Toggle profile automation' in page.locator('#profile').inner_text()
+        assert 'updates.toml' in page.locator('#faq').text_content()
+        assert page.locator('main').evaluate('(m) => m.scrollWidth <= m.clientWidth + 1')
         assert page.evaluate('document.documentElement.scrollWidth') <= width
         assert not errors, errors
         print(f'{width}px: verified {len(seen)} package links and guide', flush=True)

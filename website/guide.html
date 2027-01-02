@@ -70,10 +70,19 @@ cargo run --locked --release -p sigil-editor -- .</code></pre>
 <tr><td>Ctrl+Alt+F</td><td>Toggle focus mode</td></tr><tr><td>Ctrl+Backtick</td><td>Open the terminal panel</td></tr><tr><td>Ctrl+,</td><td>Open Settings</td></tr></tbody></table>
 <p>From dev.4 onward, split right or below from <strong>View</strong>. Each split uses another open tab or creates a new untitled document. Drag the divider to resize or double-click to rebalance. On restart SIGIL prioritizes the active file, visible panes and pinned files within the 16-file session limit.</p>
 <p>The status bar switches between Standard, Vim and Select. Both modal keymaps are subsets. Save a copy before experimenting with multi-file replacements.</p></section>
+<section id="snippets"><h2>Fill linked fields</h2>
+<p>In a new document, open <strong>Edit → Insert snippet</strong>. Paste the line below and press Enter.</p>
+<pre><code>emit(${1:name}, ${2:value}, $1)$0</code></pre>
+<ol>
+<li>Type <code>alpha</code>. The first and last arguments change together because they share field 1.</li>
+<li>Press Tab and type <code>item</code>. Press Shift+Tab to return to field 1 and type <code>beta</code>.</li>
+<li>Press Tab twice to reach <code>$0</code>, the final caret. Type a semicolon. The result should read <code>emit(beta, item, beta);</code>.</li>
+</ol>
+<p>Esc ends field navigation. You can also navigate fields in snippets supplied by a language server. <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/docs/KEYS.md">More editing commands ↗</a></p></section>
 <section id="review"><h2>Review a rename</h2>
 <p>You can inspect a language server’s proposed edits before they touch disk. Try this in a backed-up TypeScript project with a function exported from one file and used in another.</p>
 <ol>
-<li>Use the tested pair of TypeScript 5.9.3 and <code>typescript-language-server</code> 6.1.0 on your PATH. For TypeScript 7.1.2, put <code>tsc</code> on your PATH. In dev.7, with a TypeScript file open, choose <strong>Language → Launcher → TypeScript server → TypeScript 7 · native</strong>. Check that the launcher shows <code>tsc</code> with <code>["--lsp","--stdio"]</code>. Open the project folder in SIGIL and save any changes to the files you will rename.</li>
+<li>Use the tested pair of TypeScript 5.9.3 and <code>typescript-language-server</code> 6.1.0 on your PATH. For TypeScript 7.1.2, put <code>tsc</code> on your PATH. With a TypeScript file open, choose <strong>Language → Launcher → TypeScript server → TypeScript 7 · native</strong>. Check that the launcher shows <code>tsc</code> with <code>["--lsp","--stdio"]</code>. Open the project folder in SIGIL and save any changes to the files you will rename.</li>
 <li>Trust the workspace only if you trust its code. Put the cursor inside the function name. Open <strong>Language</strong>, check the launcher and choose <strong>Start session</strong>.</li>
 <li>Choose <strong>References</strong> to inspect uses. Enter a new name and choose <strong>Rename</strong>, then <strong>Open editable excerpts</strong>. You can still edit the proposal.</li>
 <li>Choose <strong>Review</strong> in Search. Select a filename to see its changes. Check the files and hunks to include. Writing discards unchecked edits. A partial rename can leave unresolved imports.</li>
@@ -81,7 +90,7 @@ cargo run --locked --release -p sigil-editor -- .</code></pre>
 </ol>
 <p>SIGIL refuses stale writes and multi-file operations that cross the active root. If a file changed on disk, review it and request the rename again.</p></section>
 <section id="conflicts"><h2>Resolve a Git conflict</h2>
-<p>In dev.7, open a file containing Git conflict markers and choose <strong>Edit → Resolve conflicts</strong>. You can use this route without running Git.</p>
+<p>Open a file containing Git conflict markers and choose <strong>Edit → Resolve conflicts</strong>. You can use this route without running Git.</p>
 <ol>
 <li>To compare the common base with both versions, open the trusted repository root. Choose <strong>Git → Refresh</strong>, then <strong>Three sides</strong> on a conflicted file. Choose <strong>Open working file</strong> and <strong>Resolve conflicts in this buffer</strong>.</li>
 <li>Read each block. Pick <strong>Take ours</strong> or <strong>Take theirs</strong>. <strong>Keep both</strong> puts ours first. <strong>Take base</strong> needs a base section in the conflict markers. Undo reverses a choice. After manual edits, reopen the review to scan again.</li>
@@ -139,6 +148,9 @@ capabilities = ["selection"]</code></pre>
 <li>To change the installed copy, reload the directory and confirm the update. Review and enable it again. Removal leaves the source folder intact.</li></ol>
 <p>A selection transform receives Unicode scalar values. The host rejects imports and invalid output. Trusted Lua runs with your local permissions. Review scripts first. <strong>Run profile script</strong> reads the current <code>transform.lua</code> in your profile on each invocation and requires workspace trust.</p>
 <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/docs/EXTENSIONS.md">SDK and permissions ↗</a></section>
+<section id="profile"><h2>Use a Lua profile</h2>
+<p>Put <code>config.lua</code> in your SIGIL configuration folder. Read the script before running it. After granting workspace trust, choose <strong>Toggle profile automation</strong> in Commands. Changes reload when you return to the window or choose <strong>Reload profile automation</strong>.</p>
+<p>Profile commands and hooks run only for the trusted session. Switching roots, revoking trust or quitting ends that session. <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/docs/EXTENSIONS.md#profile-automation-in-dev8">Example profile and permissions ↗</a></p></section>
 <section id="privacy"><h2>Privacy and AI</h2><p>Ordinary editing needs no login or network. SIGIL has no first-party usage analytics or automatic crash uploads. Local settings, recovery and optional conversation files can contain private text. Protect the configuration directory.</p>
 <p>AI starts disabled. Choose an agent or endpoint and preview specific files or selections before sending. Ignore rules and sensitive-name checks can miss secrets. Inspect the full prompt. Review proposed changes before applying them. External tools, agents, Git remotes, web previews, REST requests, database clients and language servers have their own network behavior and permissions.</p>
 <h3>Review edits from a local model</h3>
@@ -148,7 +160,7 @@ capabilities = ["selection"]</code></pre>
 <section id="faq"><h2>Questions</h2>
 <details><summary>Is this a stable IDE release?</summary><p>No. This is a development preview. See the <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/blob/main/FEATURE_MATRIX.md">verification record</a> for individual workflows and missing features.</p></details>
 <details><summary>Do I need Rust to edit files?</summary><p>Published binaries run independently. Install Rust for Rust development or to compile SIGIL from source.</p></details>
-<details><summary>How do I update?</summary><p>Back up your files and configuration, close SIGIL and install a newer build from <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/releases">Releases</a>. Automated updates are unavailable.</p></details>
+<details><summary>How do I update?</summary><p>Back up your files and configuration, close SIGIL and install a newer build from <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/releases">Releases</a>. The official preview has no automatic checks or preconfigured update feed. <strong>File → Updates</strong> is for users who already have a feed and a publisher key they verified independently. Keep that key in your own <code>updates.toml</code>. A check and a download each require a separate action.</p></details>
 <details><summary>Can I work without a model?</summary><p>Yes. Editing, local search, terminal and local Git workflows work independently of agents.</p></details></section>
 <section id="security"><h2>Security reports</h2><p>Use the repository's <a class="inline" href="https://github.com/Arhaan-Siddiquee/SIGIL/security">Security tab</a> for a private report when available. Otherwise request a private contact from the maintainer without posting sensitive details. Include your platform and SIGIL version. Remove credentials, source and personal paths from logs.</p></section>
 </main>

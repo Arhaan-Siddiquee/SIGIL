@@ -74,6 +74,7 @@ if ($('#field')) renderField($('#field'));
 const captions = {
   editor: ['Ctrl O','Open a file by path. Here SIGIL is editing its own Rust buffer.'],
   cursors: ['Ctrl D','Select a word. Press again to add the next occurrence, then type to edit them together.'],
+  snippets: ['Insert snippet', 'The four highlighted fields share a name. Type once to change the variable, its selector and both uses.'],
   palette: ['Ctrl Shift P','Type “history” and press Enter to explore branches of the undo tree.'],
   review: ['Language', 'Review a TypeScript rename across two files. The checkboxes select each change to save.'],
   merge: ['Git', 'The frame time changed on both branches. Compare the base, ours and theirs before choosing which value to keep.'],
@@ -221,7 +222,7 @@ function setupDownloads() {
         node('small','SHA-256  '+file.digest.slice(7)));
       const link=node('a','Download  '+(file.size/1048576).toFixed(1)+' MiB ↓','download');
       link.href=file.browser_download_url;
-      link.setAttribute('aria-label','Download '+file.name);
+      link.setAttribute('aria-label',link.textContent+' · '+names[selected]+' '+file.arch+' · '+labels[file.format]+' · '+file.version);
       row.append(desc,link); area.append(row);
     }
   }

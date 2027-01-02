@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0-dev.8 · Unreleased
+## [0.1.0-dev.8](https://github.com/Arhaan-Siddiquee/SIGIL/releases/tag/v0.1.0-dev.8) · Development prerelease
 
 - Navigate completion fields, type into linked placeholders and see the active parameter in signature help.
 - Show concurrent language server tasks, cancel individual work tokens and send filtered explorer changes to subscribed sessions.
@@ -11,6 +11,7 @@
 - Expand Vim motions, counted text objects, visual blocks, register history and macro replay. Add regex splitting, exclusion, reverse search, multi-cursor syntax expansion and undoable Ex substitutions.
 - Search immutable snapshots in a cancellable worker. Ignore stale results after edits or a tab change.
 - On Linux, initialize Vulkan first and retry graphics startup once with OpenGL when needed. Explicit WGPU_BACKEND preferences still take precedence over automatic selection.
+- Release terminal input channels when shells exit, even when their scrollback stays open. Test PowerShell input and resize under ConPTY.
 - Pass terminal chords to the foreground PTY, keep Commands and the terminal toggle accessible, and send modified cursor, function and mouse events.
 - Use upstream zbus 5.19.3 and zvariant 5.15.2 to address RUSTSEC-2026-0740, RUSTSEC-2026-0741 and RUSTSEC-2026-0752.
 - Install and validate trusted local Tree-sitter highlight grammars in a separate process.

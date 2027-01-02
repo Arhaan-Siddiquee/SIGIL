@@ -186,3 +186,20 @@ x86_64 | 67.52 ms | 71.39 ms | 135,928 KiB (132.7 MiB) | 0% | 0
 aarch64 | 72.35 ms | 75.80 ms | 137,188 KiB (134.0 MiB) | 0% | 0
 
 Both medians were below 150 MB. Neither met the 100 MB stretch target. Page caches were uncontrolled. CPU resolution is limited by the kernel tick interval. These samples cannot establish cold launch, physical display latency or 120 Hz performance.
+
+## dev.8 · Release candidate 499e1a5
+
+Local DEB extracted from the optimized locked build. Debian 13 x86_64, Linux 6.18.64, AMD EPYC 9V74 VM, Xvfb 1400×900, automatic adapter selection with Mesa 25.0.7 llvmpipe Vulkan. Fresh profile on each launch, uncontrolled page cache and shared host load. Reproduce with the installed executable passed to the scripts in `scripts/`.
+
+Probe | Result
+---|---
+`desktop-bench.py --runs 5 --idle 5` | Median 89,392 KiB RSS (87.3 MiB), idle CPU 0–0.2% of a core, no sampled child processes. Median xdotool discovery 558.38 ms.
+`x11-launch.py --runs 5` | Median map 486.22 ms, first menu pixels 526.40 ms (range 268.68–707.34), xdotool 537.16 ms.
+Repeat with 15 launches | Median map 321.31 ms, first menu pixels 338.61 ms (178.80–568.14), xdotool 527.68 ms.
+`x11-input.py --count 40` | 40 saved keys, injection to changed pixels p50/p95/p99 of 45.95/87.631/409.955 ms. A 60-key repeat gave 47.22/161.487/257.011 ms.
+`x11-stability.py --cycles 200` | 261.1 s of edit, save, undo and resave. First and last five-cycle median RSS 96,228 and 90,172 KiB. Max 97,020 KiB, 29 threads, 10 descriptors and zero sampled descendants.
+`x11-large.py --dense` | 3,221,225,481 bytes in tmpfs. Found offset 3,220,176,896 in 2.18 s including waits and OCR, peak 95,260 KiB. Save left file identity, modification time and size intact.
+`x11-rust-workspace.py` | Rust 1.101.0 source, 40,220 .rs and .toml files, 148,062,595 bytes. Edited rustc_driver, undid and opened rustc_middle. Peak 112,948 KiB.
+`x11-rename.py` | TypeScript 5.9.3 with typescript-language-server 6.1.0. At references, editor PSS 91,530 KiB and four children 426,336 KiB, combined 517,866 KiB. Children exited on close. TypeScript 7.1.2 also passed in a separate run, with 43,592 KiB of child PSS at references. The two PSS samples came from separate sessions with different concurrent workloads.
+
+The first series missed 500 ms to visible content. Measuring the map event and first painted menu separately avoids xdotool polling delays. The timings vary considerably and the slower input tail needs investigation. These runs cannot establish physical display latency, sustained FPS, cold launch, GPU memory or battery performance.

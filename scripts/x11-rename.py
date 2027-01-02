@@ -190,7 +190,9 @@ def exercise():
         y = divider()
         if y <= 305:
             break
-        drag_panel(y, 142)
+        # The top painted pixel can be claimed by the text canvas above
+        # the dock. Start inside the dock's resize handle.
+        drag_panel(y + 2, 185)
         x("mousemove", "--window", window, 700, 90)
         time.sleep(.4)
     offset = divider() - 301
