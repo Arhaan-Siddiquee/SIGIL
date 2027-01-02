@@ -12,8 +12,8 @@ jobs:
       github.repository == 'Arhaan-Siddiquee/SIGIL' &&
       github.event.repository.private == false &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      github.event.before == '73cb856601a154f2f53a7aecec05c7032cb9ca19' &&
-      github.event.head_commit.message == 'Publish verified SIGIL 0.1.0-dev.8 from 499e1a5'
+      github.event.before == '25cd46516ecb54fd02c905f21e094fc152f32e87' &&
+      github.event.head_commit.message == 'Publish SIGIL dev.8 at the current verified release commit'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -42,7 +42,7 @@ jobs:
           test "$(git rev-parse HEAD^{tree})" = "7b04c6d07b7c79c138545d12c9da97e27b8f9f9b"
           test "$TAG" = "v$(python3 -c 'import tomllib;print(tomllib.load(open("crates/app/Cargo.toml","rb"))["package"]["version"])')"
           gh api "repos/$GH_REPO/compare/$MERGED...$GITHUB_SHA" > updated.json
-          jq -e --arg base "$MERGED" '.merge_base_commit.sha==$base and .ahead_by==1 and [.files[].filename]==[".github/workflows/downloads.yml"]' updated.json
+          jq -e --arg base "$MERGED" '.merge_base_commit.sha==$base and .ahead_by==2 and [.files[].filename]==[".github/workflows/downloads.yml"]' updated.json
           verify_run() {
             gh api "repos/$GH_REPO/actions/runs/$1" > run.json
             jq -e --arg sha "$SOURCE" --arg path ".github/workflows/$2.yml" '.head_sha==$sha and .head_branch=="sigil-dev8" and .event=="push" and .path==$path and .head_repository.full_name=="Arhaan-Siddiquee/SIGIL" and .conclusion=="success"' run.json
@@ -91,7 +91,7 @@ jobs:
             esac
           done
           test "$(find . -type f | wc -l)" -eq 30
-      - name: Publish the verified prerelease at the merged commit
+      - name: Publish the prerelease at the current release commit
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
@@ -110,9 +110,11 @@ jobs:
           - **Linux** · Choose the DEB, RPM or AppImage matching your architecture. These packages are unsigned. Make the AppImage executable before launching.
           - **macOS** · Choose the matching Intel or Apple Silicon DMG. Both apps have ad hoc signatures without Apple notarization. Gatekeeper may prevent opening the app.
 
+          All six platforms use the same [tested source](https://github.com/Arhaan-Siddiquee/SIGIL/commit/499e1a5f2b63d1e34ec3780714f393564928ba31). The [merge](https://github.com/Arhaan-Siddiquee/SIGIL/commit/73cb856601a154f2f53a7aecec05c7032cb9ca19) and the release tag differ only in the release workflow.
+
           Verify the SHA-256 file for your platform before installation. The new manual updater accepts separately signed feeds. No official update key or channel is bundled. [Guide](https://sigil-editor.vercel.app/guide.html#install) · [Native tests](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/53161804286) · [Toolchain checks](https://github.com/Arhaan-Siddiquee/SIGIL/actions/runs/53161804274) · [Limitations](https://github.com/Arhaan-Siddiquee/SIGIL/blob/73cb856601a154f2f53a7aecec05c7032cb9ca19/FEATURE_MATRIX.md)
           NOTES
-          gh release create "$TAG" dist/* --target "$MERGED" --prerelease --title 'SIGIL 0.1.0-dev.8 · Linked snippets and native menus' --notes-file notes.md
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title 'SIGIL 0.1.0-dev.8 · Linked snippets and native menus' --notes-file notes.md
       - name: Download and validate the public release, including every package, notice and SBOM
         run: |
           set -euo pipefail
